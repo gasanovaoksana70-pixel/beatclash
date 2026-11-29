@@ -17,10 +17,6 @@ def choose_node(root, text):
             return True
     return False
 
-for _ in range(45):
-    if "true" in adb("shell", "cmd", "user", "is-user-unlocked", "0").lower():
-        break
-    time.sleep(1)
 web = "--web" in sys.argv
 name = "BeatClash-check.mp3"
 fixture = pathlib.Path("/tmp/beatclash-picker-fixture.mp3")
