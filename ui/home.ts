@@ -3,6 +3,8 @@ import { attractMode } from "./attract";
 import { catalog } from "../audio/catalog";
 import { PORTRAITS } from "./art";
 import { note, palette } from "./theme";
+import { movementSetting } from "./preferences";
+import { roundGuide } from "./guide";
 
 type Page = "home" | "play" | "settings" | "online" | "join" | "room" | "server";
 
@@ -29,6 +31,7 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
     const page = signal<Page>("home");
     const intro = attractMode(muted);
     const browse = signal(false);
+    const lobbyGuide = roundGuide();
     const play = intro.cabinet("Играть", "play", () => go("play"));
     const settings = intro.cabinet("Настройки", "settings", () => go("settings"), true);
     let codeInput: UIInput | undefined;
@@ -105,6 +108,7 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
             case "settings": return [
                 heading("Настройки"),
                 arcadeButton(() => muted() ? "Звук выключен" : "Звук включён", toggleSound, "sound-setting"),
+                movementSetting(),
                 arcadeButton("‹  Назад", back, "back"),
             ];
             case "online": return [
@@ -164,21 +168,20 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
             }
             case "room": return [
                 heading(() => "Код " + (room.view()?.code ?? "")),
-                note(() => room.latency.value === null ? "" : "Пинг · " + room.latency.value + " мс").style({ display: () => room.latency.value === null ? "none" : "flex" }),
-                UIRow(member(true), member(false)).style({ gap: 6 }),
-                note(() => room.view()?.track?.name ?? "Первый трек выбирает хост.").style({ lineClamp: 2 }),
+                note(() => room.view()?.track?.name ?? (room.seat === "host" ? "Выбери трек для обоих игроков" : "Хост выбирает трек. Он загрузится автоматически.")).style({ lineClamp: 2 }),
                 note(() => {
                     const bpm = room.track()?.rhythm?.bpm;
                     return bpm ? "≈ " + bpm + " BPM" : "";
                 }).style({ display: () => room.track()?.rhythm?.bpm ? "flex" : "none" }),
-                arcadeButton(() => room.working() ? "Загрузка…" : room.view()?.track ? "Заменить MP3" : "Выбрать MP3",
+                UIRow(arcadeButton(() => room.working() ? "Загрузка…" : room.view()?.track ? "Заменить MP3" : "Загрузить MP3",
                     () => void room.pickTrack(), "room-track", () => !room.working()).style({
-                    display: () => room.seat === "host" && room.view()?.startsIn === null ? "flex" : "none",
+                    flex: 1,
                 }),
-                arcadeButton(() => browse.value ? "Свернуть фонотеку" : "Фонотека · 10 треков", () => { browse.value = !browse.value; }, "room-catalog")
-                    .style({ display: () => room.seat === "host" && room.view()?.startsIn === null ? "flex" : "none" }),
+                arcadeButton(() => browse.value ? "Свернуть" : "Фонотека", () => { browse.value = !browse.value; }, "room-catalog", () => !room.working())
+                    .style({ flex: 1 })).style({ gap: 6, display: () => room.seat === "host" && room.view()?.startsIn === null ? "flex" : "none" }),
                 ...(browse.value && room.seat === "host" && room.view()?.startsIn === null ? catalog.map(song =>
                     arcadeButton(song.name + " · " + song.bpm, () => { browse.value = false; void room.chooseCatalog(song.id); }, "room-song-" + song.id)) : []),
+                UIRow(member(true), member(false)).style({ gap: 6 }),
                 note(() => {
                     const state = room.view();
                     if ((state?.finished || state?.round?.ended)) return "Ожидаем возвращения второго игрока.";
@@ -190,6 +193,8 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
                 roomStatus(),
                 arcadeButton(readyLabel, () => void room.ready(), "room-ready", readyEnabled)
                     .style({ display: () => room.view()?.startsIn === null ? "flex" : "none" }),
+                lobbyGuide,
+                note(() => room.latency.value === null ? "" : "Пинг · " + room.latency.value + " мс").style({ display: () => room.latency.value === null ? "none" : "flex" }),
                 arcadeButton("Выйти", back, "leave-room"),
             ];
         }
@@ -202,14 +207,14 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
                 display: () => page.value === "home" ? "flex" : "none" }),
             UIScrollable(UIColumn(
                 UIBox(content).style({
-                    width: "100%", maxWidth: () => page.value === "room" ? 408 : 330, padding: 10,
+                    width: "100%", maxWidth: () => page.value === "room" ? 540 : 330, padding: 10,
                     bgColor: () => page.value === "home" ? "#00000000" : "#160d20ed",
                     borderColor: "#693557", borderWidth: () => page.value === "home" ? 0 : 1, borderRadius: 7,
                 }),
             ).style({ width: "100%", alignItems: "center", paddingHorizontal: 12, paddingBottom: 12 }))
                 .style({
                     position: "absolute", left: 0, right: 0, bottom: 0, showScrollbar: false,
-                    top: () => page.value === "home" ? "56%" : "22%",
+                    top: () => page.value === "home" ? "56%" : page.value === "room" ? "2%" : "14%",
                 }),
         ).style({
             width: "100%", height: "100%", overflow: "hidden",

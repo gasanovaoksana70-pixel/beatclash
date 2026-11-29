@@ -4,8 +4,9 @@ import { ITEM_ICONS, PORTRAITS } from "./art";
 import { mixPanel } from "./mix";
 import type { MixHudState } from "./mix";
 import { gameButton, note, palette } from "./theme";
+import { movementSetting } from "./preferences";
 
-export type RoundPhase = "playing" | "paused" | "ended";
+export type RoundPhase = "playing" | "paused" | "settings" | "ended";
 
 export interface HudState {
     phase: RoundPhase;
@@ -23,6 +24,7 @@ export interface HudState {
 
 export interface HudActions {
     pause(): void;
+    settings(): void;
     resume(): void;
     rematch(): void;
     menu(): void;
@@ -52,7 +54,7 @@ function score(role: "player" | "bot", value: () => number, online?: () => Seat 
 
 export function scoreboard(
     state: () => Pick<HudState, "player" | "bot" | "seconds">,
-    controls?: { pause: () => void; toggleMute: () => void; soundLabel: () => string; online: () => Seat | undefined },
+    controls?: { pause: () => void; settings: () => void; online: () => Seat | undefined },
 ) {
     const clock = UIColumn(
         UIText("◷ РАУНД").style({
@@ -71,13 +73,14 @@ export function scoreboard(
     ).style({ gap: 3 })).style({
         width: 43, height: 36, bgColor: "#39253a", borderRadius: 6, borderColor: "#6e4462", borderWidth: 1,
         alignItems: "center", justifyContent: "center", $pressed: { bgColor: "#66415e" },
+        display: () => controls.online() ? "none" : "flex",
     }).named("pause").onClick(controls.pause),
-    UIButton(UIText(controls.soundLabel).style({
+    UIButton(UIText("⚙").style({
         fontSize: 17, color: palette.text, fontWeight: 700, textAlign: "center",
     })).style({
         width: 32, height: 36, bgColor: "#39253a", borderRadius: 6, borderColor: "#6e4462", borderWidth: 1,
         alignItems: "center", justifyContent: "center", $pressed: { bgColor: "#66415e" },
-    }).named("sound").onClick(controls.toggleMute)] : [];
+    }).named("match-settings").onClick(controls.settings)] : [];
 
     return UIRow(
         score("player", () => controls?.online() === "guest" ? state().bot : state().player, controls?.online),
@@ -137,13 +140,9 @@ export function createHud(state: () => HudState, muted: () => boolean, actions: 
     const header = UIWidget(scoreboard(state, {
         pause: actions.pause,
         online: () => state().online,
-        toggleMute: actions.toggleMute,
-        soundLabel: () => state().audioNeedsRetry ? "♪ !" : muted() ? "♪ ×" : "♪",
+        settings: actions.settings,
     })).style({
         top: "safe-top", left: "safe-left", right: "safe-right",
-    });
-    const tag = UIWidget(arenaTag()).style({
-        top: "safe-top", left: "safe-left", paddingTop: 48, paddingLeft: 6, $portrait: { paddingTop: 64 },
     });
     const slots = UIWidget(UIRow(
         slot(0, () => state().slots[0], () => state().cooldown, () => actions.useItem(0)),
@@ -155,20 +154,20 @@ export function createHud(state: () => HudState, muted: () => boolean, actions: 
     const mix = mixPanel(
         () => state().mix,
         () => state().atDeck,
-        () => state().audioNeedsRetry ? "Звук · нажми ♪" : state().track,
         actions.mixAction,
     );
 
     const title = UIText(() => {
         const { phase, player, bot } = state();
-        if (phase === "paused") return state().online ? "Меню матча" : "Пауза";
+        if (phase === "paused") return "Пауза";
+        if (phase === "settings") return "Настройки";
         return player === bot ? "Ничья" : player > bot ? "Ты победил!" : state().online ? "Соперник победил" : "Бот победил";
     }).style({ color: palette.text, fontSize: 30, fontWeight: 800, textAlign: "center" });
     const dialog = UIWidget(UIColumn(
         title,
         note(() => {
             const { phase, player, bot } = state();
-            if (phase === "paused") return state().online ? "Онлайн-матч продолжается." : "Трек и таймер на паузе.";
+            if (phase === "settings" || phase === "paused") return state().online ? "Онлайн-матч продолжается." : "";
             return state().online ? "Ты " + player + "  ·  Соперник " + bot : "Игрок " + player + "  •  Бот " + bot;
         }),
         UIColumn(() => {
@@ -176,7 +175,13 @@ export function createHud(state: () => HudState, muted: () => boolean, actions: 
                 case "paused":
                     return [
                         gameButton("Продолжить", actions.resume, true).named("resume"),
-                        gameButton(() => muted() ? "Включить звук" : "Выключить звук", actions.toggleMute).named("mute"),
+                        gameButton("Настройки", actions.settings).named("pause-settings"),
+                    ];
+                case "settings":
+                    return [
+                        movementSetting(),
+                        gameButton(() => state().audioNeedsRetry ? "Восстановить звук" : muted() ? "Включить звук" : "Выключить звук", actions.toggleMute).named("mute"),
+                        gameButton("Назад", actions.resume, true).named("close-settings"),
                     ];
                 case "ended":
                     return [gameButton(() => state().online ? "В комнату" : "Реванш", actions.rematch, true).named("rematch")];
@@ -190,12 +195,12 @@ export function createHud(state: () => HudState, muted: () => boolean, actions: 
         width: 282, maxWidth: "100%", padding: 18, gap: 8, borderRadius: 10,
         bgGradient: "linear-gradient(135deg, #352138, #201722)", borderWidth: 1, borderColor: "#825574",
     })).style({ display: "none", overlayColor: "#110a1bbb" }).onBack(() => {
-        if (state().phase === "paused") actions.resume();
+        if (state().phase === "paused" || state().phase === "settings") actions.resume();
         else actions.menu();
     });
 
     return {
-        header, tag, slots, mix, dialog,
+        header, slots, mix, dialog,
         showPhase(phase: RoundPhase) {
             if (phase === "playing") {
                 slots.show();

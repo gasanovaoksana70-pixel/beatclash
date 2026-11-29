@@ -33,10 +33,8 @@ export const GIFT_POINTS = 30;
 export const GIFT_FLIGHT = 1.05;
 export const GIFT_LIFETIME = 5.8;
 export const PICKUP_RADIUS = 30;
-export const ARENA_GOOSE_OPENING = {
-    x: 178,
-    y: 100
-};
+export const ARENA_GOOSE_WALL_Y = 100;
+export const ARENA_HOLE_LIFETIME = 4;
 export const ARENA_GOOSE_HEIGHT = 92;
 export const ARENA_CRACK_TIME = 0.44;
 export const ARENA_EMERGE_TIME = 0.36;

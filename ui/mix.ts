@@ -8,10 +8,7 @@ export interface MixHudState {
     multiplier: number;
 }
 
-export function mixPanel(mix: () => MixHudState | null, atDeck: () => boolean, track: () => string, action: () => void) {
-    const trackLabel = UIText(track).style({
-        fontFamily: "monospace", fontSize: 9, color: "#d1b9cd", width: "100%", lineClamp: 1, textAlign: "center",
-    });
+export function mixPanel(mix: () => MixHudState | null, atDeck: () => boolean, action: () => void) {
     const meter = UIBox(
         UIBox().style({
             position: "absolute", top: 0, bottom: 0, width: `${MIX_HALF_WINDOW * 200}%`,
@@ -28,7 +25,7 @@ export function mixPanel(mix: () => MixHudState | null, atDeck: () => boolean, t
 
     const button = UIButton(UIColumn(
         UIRow(
-            UIText(() => mix() ? "ЛОВИ МОМЕНТ" : "МИКС").style({
+            UIText("МИКС").style({
                 fontFamily: "monospace", fontWeight: 700, fontSize: 11, color: palette.text,
             }),
             UIText(() => {
@@ -39,8 +36,8 @@ export function mixPanel(mix: () => MixHudState | null, atDeck: () => boolean, t
         meter,
         UIText(() => {
             const state = mix();
-            return state ? "Серия " + state.streak + "  ·  +" + (5 * state.multiplier) : "Нажми, чтобы начать";
-        }).style({ fontFamily: "monospace", fontSize: 9, color: "#e3cedd" }),
+            return state ? "Серия " + state.streak + "  ·  +" + (5 * state.multiplier) : "";
+        }).style({ fontFamily: "monospace", fontSize: 9, color: "#e3cedd", display: () => mix() ? "flex" : "none" }),
     ).style({ width: "100%", gap: 4 })).onClick(action).named("mix-action").style({
         width: "100%", minHeight: 45, padding: 6, gap: 4, borderRadius: 6,
         bgColor: "#38263c", borderColor: "#76546e", borderWidth: 1, alignItems: "center",
@@ -50,12 +47,8 @@ export function mixPanel(mix: () => MixHudState | null, atDeck: () => boolean, t
 
     return UIWidget(UIColumn(
         button,
-        UIText("Подойди к DJ-пульту").style({
-            fontFamily: "monospace", fontSize: 9, color: "#e3cedd", textAlign: "center",
-            display: () => mix() || atDeck() ? "none" : "flex",
-        }),
-        trackLabel,
     ).style({
+        display: () => mix() || atDeck() ? "flex" : "none",
         gap: 4, alignItems: "center", bgColor: "#190e1de6", borderColor: "#5d4058", borderWidth: 1,
         borderRadius: 5, padding: 5, width: 178, $portrait: { width: 164 },
     })).style({ bottom: "safe-bottom", paddingBottom: 12, $portrait: { paddingBottom: 153 } });

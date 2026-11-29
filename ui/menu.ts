@@ -3,9 +3,9 @@ import type { TrackRhythm } from "../audio/rhythm";
 import { catalog, catalogTrack } from "../audio/catalog";
 import { customTrack, fileProblem, pickMp3 } from "../audio/tracks";
 import type { Track } from "../audio/tracks";
-import { ARENA_SIZE, AUDIENCE_SPOTS, GIFT_POINTS, arenaDancer } from "../game/world";
+import { ARENA_SIZE, AUDIENCE_SPOTS, arenaDancer } from "../game/world";
 import { ACTOR_CELL, AUDIENCE_IMAGES, CROWD_ROWS, FIGHTER_IMAGES, FIGHTER_TAGS, STAGE_IMAGE, STAGE_STRIPS, audienceSize } from "../scene/layout";
-import { ITEM_ICONS } from "./art";
+import { roundGuide } from "./guide";
 import { arenaTag, scoreboard } from "./hud";
 import { gameButton, note, palette } from "./theme";
 
@@ -216,27 +216,12 @@ export function createMenu(start: (track: Track, player?: AudioPlayer) => void, 
             const message = status.value || loadMessage();
             return message ? [note(message).style({ color: palette.warning })] : [];
         }).style({ display: () => status.value || loadMessage() ? "flex" : "none" }),
-        note("У пульта нажми «Микс». Лови зелёную зону и собирай серию.").style({ fontSize: 11 }),
-        note("75 секунд на раунд").style({ fontSize: 10 }),
+        roundGuide(),
     ).style({
         width: 252, padding: 13, gap: 8, bgGradient: "linear-gradient(145deg, #221824, #19141e)",
         borderColor: palette.line, borderWidth: 1, borderRadius: 8,
         $portrait: { width: "100%" },
     });
-
-    const instructions = UIColumn(
-        UIText("Предметы с танцпола").style({ fontSize: 18, fontWeight: 800, color: palette.text }),
-        note("Подбери подарок на золотой точке и получи +" + GIFT_POINTS + " очков.").style({ fontSize: 11 }),
-        UIRow(...[
-            ["cross", "Крест", "Щит на 10 секунд"],
-            ["goose", "Гусь", "Проламывает стену"],
-            ["hammer", "Кувалда", "Подбрасывает соперника"],
-        ].map(([kind, name, description]) => UIColumn(
-            UIImage(ITEM_ICONS[kind as "cross" | "goose" | "hammer"]).style({ width: 42, height: 42 }),
-            UIText(name).style({ color: palette.text, fontSize: 12, fontWeight: 700, textAlign: "center" }),
-            note(description).style({ fontSize: 10 }),
-        ).style({ alignItems: "center", gap: 3, flex: 1, minWidth: 0, padding: 4, borderRadius: 7, bgColor: palette.panel }))).style({ gap: 6 }),
-    ).style({ gap: 8 });
 
     const screen = UIScreen(UIScrollable(
         UIColumn(
@@ -247,7 +232,6 @@ export function createMenu(start: (track: Track, player?: AudioPlayer) => void, 
                 }),
             ).style({ alignItems: "center", justifyContent: "space-between", paddingVertical: 8 }),
             UIRow(arena, music).style({ alignItems: "flex-start", gap: 10, $portrait: { flexDirection: "column" } }),
-            instructions,
             gameButton("‹  Главное меню", back).named("solo-back"),
         ).style({ width: "100%", maxWidth: 1140, alignSelf: "center", gap: 11, padding: 10 }),
     ).style({
