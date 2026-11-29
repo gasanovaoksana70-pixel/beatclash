@@ -11,6 +11,7 @@ const types = {
     ".css": "text/css; charset=utf-8", ".json": "application/json",
     ".wasm": "application/wasm", ".png": "image/png", ".webp": "image/webp",
     ".jpg": "image/jpeg", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
+    ".mp4": "video/mp4",
     ".ttf": "font/ttf", ".woff2": "font/woff2",
 };
 
@@ -138,7 +139,7 @@ export function onlineServer({ project, runtime, bundle, roomRequest, production
             return res.end();
         }
         if (path === "/") {
-            const target = production ? "https://github.com/gasanovaoksana70-pixel/beatclash/releases/latest/download/BeatClash.apk" : "/play/?src=%2Fapp.js&beatclash=lan";
+            const target = production ? "https://github.com/gasanovaoksana70-pixel/beatclash/releases/latest/download/BeatClash.apk" : "/play/?src=%2Fapp.js";
             res.writeHead(302, { location: target, "cache-control": "no-store" });
             return res.end();
         }
