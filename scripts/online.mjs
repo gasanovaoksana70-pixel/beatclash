@@ -1,7 +1,9 @@
-import { createReadStream, readFileSync, readdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { createServer } from "node:http";
 import { extname, join, relative, sep } from "node:path";
-import { gzipSync } from "node:zlib";
+import { createGzip } from "node:zlib";
 
 const API = "/beatclash-lan";
 const types = {
@@ -36,9 +38,13 @@ function sendFile(req, res, { file, gzip, cache }) {
     const acceptsGzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers["accept-encoding"] ?? "");
     if (gzip && !range && acceptsGzip) {
         headers["content-encoding"] = "gzip";
-        headers["content-length"] = gzip.length;
+        headers["content-length"] = statSync(gzip).size;
         res.writeHead(200, headers);
-        return res.end(req.method === "HEAD" ? undefined : gzip);
+        if (req.method === "HEAD") return res.end();
+        const stream = createReadStream(gzip);
+        stream.on("error", () => res.destroy());
+        res.on("close", () => stream.destroy());
+        return stream.pipe(res);
     }
     if (range) {
         const match = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -61,15 +67,34 @@ function sendFile(req, res, { file, gzip, cache }) {
     stream.pipe(res);
 }
 
-export function onlineServer({ project, runtime, bundle, roomRequest }) {
+function publicFiles({ project, runtime, bundle }) {
     const files = new Map([["/app.js", bundle]]);
     addFiles(files, runtime, "/play/");
     addFiles(files, join(project, "assets"), "/public/assets/");
+    return files;
+}
+
+function compressedPath(project, path) {
+    return join(project, "dist", "gzip", encodeURIComponent(path) + ".gz");
+}
+
+export async function prepareAssets(options) {
+    mkdirSync(join(options.project, "dist", "gzip"), { recursive: true });
+    for (const [path, file] of publicFiles(options)) {
+        if (/\.(?:js|css|html|wasm|json|ttf)$/.test(file)) {
+            await pipeline(createReadStream(file), createGzip({ level: 9 }), createWriteStream(compressedPath(options.project, path)));
+        }
+    }
+}
+
+export function onlineServer({ project, runtime, bundle, roomRequest, production = false }) {
+    const files = publicFiles({ project, runtime, bundle });
     for (const [path, file] of files) {
         const runtimeAsset = path.startsWith("/play/assets/");
         const cache = runtimeAsset ? "public, max-age=86400" : path.startsWith("/public/assets/")
             ? "public, max-age=300" : "no-cache";
-        const gzip = /\.(?:js|css|html|wasm|json|ttf)$/.test(file) ? gzipSync(readFileSync(file)) : undefined;
+        const candidate = compressedPath(project, path);
+        const gzip = production && existsSync(candidate) ? candidate : undefined;
         files.set(path, { file, gzip, cache });
     }
     const attempts = new Map();
@@ -113,7 +138,7 @@ export function onlineServer({ project, runtime, bundle, roomRequest }) {
             return res.end();
         }
         if (path === "/") {
-            res.writeHead(302, { location: "/play/?src=%2Fapp.js&beatclash=lan", "cache-control": "no-store" });
+            res.writeHead(302, { location: production ? "/play/?src=%2Fapp.js" : "/play/?src=%2Fapp.js&beatclash=lan", "cache-control": "no-store" });
             return res.end();
         }
         const file = files.get(path === "/play/" ? "/play/index.html" : path);
