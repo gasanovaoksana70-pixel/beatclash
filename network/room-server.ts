@@ -44,7 +44,9 @@ export class RoomServer {
         return { token, room: this.snapshot() };
     }
 
-    expired() { return this.now() - this.host.seen > 15000; }
+    // Android pauses the game while the system file picker is on screen.
+    private memberTimeout() { return this.startsAt === null ? 180000 : 15000; }
+    expired() { return this.now() - this.host.seen > this.memberTimeout(); }
 
     private player(token: string | undefined) {
         if (token === this.host.token) return this.host;
@@ -154,7 +156,7 @@ export class RoomServer {
     tick() {
         const now = this.now();
         const guest = this.guest;
-        if (guest && now - guest.seen > 15000) {
+        if (guest && now - guest.seen > this.memberTimeout()) {
             this.guest = undefined;
             this.resetRound();
             return;

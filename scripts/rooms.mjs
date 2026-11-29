@@ -25,7 +25,7 @@ const newToken = () => randomBytes(24).toString("hex");
 export function runRooms() {
     return setInterval(() => {
         for (const [code, room] of rooms) {
-            if (room.state.expired()) { discard(room); rooms.delete(code); }
+            if (!room.uploading && room.state.expired()) { discard(room); rooms.delete(code); }
             else room.state.tick();
         }
     }, 1000 / 30);

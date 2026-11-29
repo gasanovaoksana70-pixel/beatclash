@@ -31,6 +31,18 @@ test("two seats receive identical ordered inputs, finish, return to lobby and re
     assert.throws(() => room.attach("invalid", () => {}));
 });
 
+test("a host can return from Android DocumentsUI without losing the room", () => {
+    let now = 0;
+    const room = new RoomServer("123456", "host", () => now);
+    room.join("guest");
+    now = 65000;
+    room.tick();
+    assert.equal(room.expired(), false);
+    assert.equal(room.command("host", "poll", 0).guest, true);
+    now += 181000;
+    assert.equal(room.expired(), true);
+});
+
 test("clients with no socket can still play and a guest cannot replace the track", () => {
     let now = 0;
     const room = new RoomServer("123456", "a", () => now);
