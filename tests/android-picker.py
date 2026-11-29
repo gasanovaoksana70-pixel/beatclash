@@ -85,13 +85,22 @@ for attempt in range(20):
     except (subprocess.CalledProcessError, ET.ParseError):
         time.sleep(1)
         continue
+    if not selected and choose_node(root, "list view", exact=True):
+        time.sleep(1)
+        continue
     if selected and any(choose_node(root, value, exact=True) for value in ("open", "select", "done", "confirm")):
         time.sleep(1)
         continue
     if not selected:
         selected = any(choose_node(root, value, exact=True, hold=previewed) for value in (name.lower(), "beatclash-check"))
-        if not selected and not choose_node(root, "downloads", exact=True):
-            choose_node(root, "show roots")
+        if not selected:
+            labels = [node.get("text", "").lower() for node in root.iter("node")]
+            if "files in downloads" in labels:
+                bounds = re.findall(r"\d+", root.find("node").get("bounds"))
+                right, bottom = int(bounds[-2]), int(bounds[-1])
+                adb("shell", "input", "swipe", str(right//2), str(bottom*9//10), str(right//2), str(bottom//3), "400")
+            elif not choose_node(root, "downloads", exact=True):
+                choose_node(root, "show roots")
     time.sleep(1)
 else:
     print([(n.get("text"), n.get("content-desc")) for n in root.iter("node")], flush=True)

@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/android-installed.yml'
       - 'tests/android_ui.py'
+      - 'tests/android-picker.py'
 permissions:
   contents: read
 jobs:
@@ -19,6 +20,8 @@ jobs:
         run: |
           gh release download v1.1.0 -p 'BeatClash.apk' -p 'BeatClash.apk.sha256'
           sha256sum -c BeatClash.apk.sha256
+          curl -fsS --retry 3 --max-time 100 https://beatclash.onrender.com/beatclash-lan/health | jq -e '.lan == true'
+          test "$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://beatclash.onrender.com/)" = 'https://github.com/gasanovaoksana70-pixel/beatclash/releases/latest/download/BeatClash.apk'
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-rus
           python3 -m pip install -q pillow
