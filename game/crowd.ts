@@ -1,5 +1,5 @@
 import type { BattleEngine } from "./match";
-import { ARENA_CRACK_TIME, ARENA_DROP_TIME, ARENA_EMERGE_DEPTH, ARENA_EMERGE_TIME, ARENA_GOOSE_HEIGHT, ARENA_GOOSE_OPENING, GIFT_FLIGHT, GIFT_LIFETIME, GIFT_SPOTS, WALK, arenaClamp } from "./world";
+import { ARENA_CRACK_TIME, ARENA_DROP_TIME, ARENA_EMERGE_DEPTH, ARENA_EMERGE_TIME, ARENA_GOOSE_HEIGHT, ARENA_GOOSE_WALL_Y, ARENA_HOLE_LIFETIME, ARENA_SIZE, GIFT_FLIGHT, GIFT_LIFETIME, GIFT_SPOTS, WALK, arenaClamp } from "./world";
 import type { Dancer, FlightKind, Hazard, Item, Point } from "./types";
 
 export function nextGift(this: BattleEngine): Item {
@@ -52,37 +52,28 @@ export function throwHazard(this: BattleEngine) {
     this.flight(kind, from, target, time, "crowd");
 }
 export function launchGoose(this: BattleEngine, actor: Dancer, rival: Dancer) {
-    let hole = this.wallHoles[0];
+    const target = { x: rival.x, y: rival.y };
+    let hole = this.wallHoles.find(opening => opening.x === target.x);
     if (!hole) {
         hole = {
             side: "back",
-            ...ARENA_GOOSE_OPENING,
+            x: target.x,
+            y: ARENA_GOOSE_WALL_Y,
             age: 0,
             createdAt: this.elapsed,
             phase: "cracking"
         };
         this.wallHoles.push(hole);
     }
-    const from = {
-        x: hole.x,
-        y: hole.y + ARENA_GOOSE_HEIGHT
-    };
-    const target = {
-        x: rival.x,
-        y: rival.y
-    };
-    const dx = target.x - from.x, dy = target.y - (from.y + ARENA_EMERGE_DEPTH);
-    const approach = Math.hypot(dx, dy);
-    const exitDX = dx / Math.max(1, approach), exitDY = Math.max(.25, dy / Math.max(1, approach));
-    const sideDistance = exitDX === 0 ? Infinity : ((exitDX > 0 ? 1030 : -70) - target.x) / exitDX;
-    const exitDistance = Math.min(sideDistance, (640 - target.y) / exitDY);
-    const exit = {
-        x: target.x + exitDX * exitDistance,
-        y: target.y + exitDY * exitDistance
-    };
+    hole.expiresAt = this.elapsed + ARENA_HOLE_LIFETIME;
+    // Even at the back edge, leave room to fly forward out of the wall before dropping.
+    const height = Math.min(ARENA_GOOSE_HEIGHT, target.y - hole.y - ARENA_EMERGE_DEPTH - 8);
+    const from = { x: target.x, y: hole.y + height };
+    const approach = target.y - from.y - ARENA_EMERGE_DEPTH;
+    const exit = { x: target.x, y: ARENA_SIZE.height + height + 70 };
     const launchesAt = Math.max(hole.createdAt + ARENA_CRACK_TIME, this.elapsed);
     const dropsAt = launchesAt + ARENA_EMERGE_TIME + Math.max(.43, approach / 440);
-    const exitsAt = dropsAt + Math.hypot(exit.x - target.x, exit.y - target.y) / 440;
+    const exitsAt = dropsAt + (exit.y - target.y) / 440;
     const impactsAt = dropsAt + ARENA_DROP_TIME;
     const id = ++this.nextPassId;
     this.goosePasses.push({
@@ -100,8 +91,8 @@ export function launchGoose(this: BattleEngine, actor: Dancer, rival: Dancer) {
         side: "back",
         x: hole.x,
         y: hole.y,
-        ttl: 4,
-        total: 4
+        ttl: ARENA_HOLE_LIFETIME,
+        total: ARENA_HOLE_LIFETIME
     };
     const time = impactsAt - this.elapsed;
     this.hazards.push({
@@ -125,7 +116,9 @@ export function advanceGeese(this: BattleEngine) {
             this.events.push({ type: "gooseBreach", text: "", x: hole.x, y: hole.y, ttl: 1.05, total: 1.05, color: "#ffdcad" });
         }
     }
-    if (!this.wallBreak) this.wallHoles.length = 0;
+    if (this.wallHoles.length) {
+        this.wallHoles = this.wallHoles.filter(hole => this.elapsed < (hole.expiresAt ?? hole.createdAt + ARENA_HOLE_LIFETIME));
+    }
     this.goosePasses = this.goosePasses.filter((pass)=>{
         const { from, target, exit, launchesAt, dropsAt, exitsAt, impactsAt } = pass;
         if (this.elapsed >= Math.max(exitsAt, impactsAt)) return false;
@@ -135,18 +128,18 @@ export function advanceGeese(this: BattleEngine) {
             const emerging = Math.min(1, age / ARENA_EMERGE_TIME);
             const approach = arenaClamp((age - ARENA_EMERGE_TIME) / (dropsAt - launchesAt - ARENA_EMERGE_TIME), 0, 1);
             const departure = arenaClamp((this.elapsed - dropsAt) / (exitsAt - dropsAt), 0, 1);
-            const dx = target.x - from.x, dy = target.y - from.y - ARENA_EMERGE_DEPTH;
+            const dy = target.y - from.y - ARENA_EMERGE_DEPTH;
             this.throws.push({
                 kind: "goose",
                 fromX: from.x,
                 fromY: from.y,
                 toX: exit.x,
                 toY: exit.y,
-                x: from.x + dx * approach + (exit.x - target.x) * departure,
+                x: target.x,
                 y: from.y + ARENA_EMERGE_DEPTH * emerging + dy * approach + (exit.y - target.y) * departure,
                 time: exitsAt - this.elapsed,
                 total,
-                height: ARENA_GOOSE_HEIGHT,
+                height: from.y - ARENA_GOOSE_WALL_Y,
                 source: pass.owner,
                 item: null,
                 passId: pass.id
@@ -163,7 +156,7 @@ export function advanceGeese(this: BattleEngine) {
                 ...target,
                 time: impactsAt - this.elapsed,
                 total: ARENA_DROP_TIME,
-                height: ARENA_GOOSE_HEIGHT * (1 - progress * progress),
+                height: (from.y - ARENA_GOOSE_WALL_Y) * (1 - progress * progress),
                 source: pass.owner,
                 item: null,
                 passId: pass.id

@@ -82,6 +82,7 @@ export interface WallHole extends Point {
     side: "back";
     age: number;
     createdAt: number;
+    expiresAt?: number;
     phase: "cracking" | "open";
 }
 
