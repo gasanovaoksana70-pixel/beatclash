@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { mkdtempSync, createReadStream } from "node:fs";
-import { writeFile, unlink } from "node:fs/promises";
+import { writeFile, unlink, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setlist, songSeconds } from "../audio/score.js";
@@ -105,7 +105,12 @@ async function dispatch(req, path) {
         return info;
     }
     if (action === "audio") {
-        state.authorizeAudio(token, revision);
+        const catalogId = state.authorizeAudio(token, revision);
+        if (catalogId) {
+            // Older clients download every selected track through this endpoint.
+            const file = new URL(`../assets/set/${catalogId}.mp3`, import.meta.url);
+            return { file, size: (await stat(file)).size };
+        }
         if (!room.audio) throw new RoomError(404, "Этот трек доступен в фонотеке игры.");
         return room.audio;
     }

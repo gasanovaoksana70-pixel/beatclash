@@ -87,6 +87,7 @@ export class RoomServer {
     authorizeAudio(token: string | undefined, revision: number) {
         this.player(token);
         if (this.track?.revision !== revision) throw new RoomError(409, "Хост выбрал другой трек.");
+        return this.track?.catalogId;
     }
 
     leave(token: string | undefined) {
