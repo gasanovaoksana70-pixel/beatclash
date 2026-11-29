@@ -108,7 +108,7 @@ export class ArenaView {
     fit() {
         const width = device.width || WIDTH;
         const height = device.height || HEIGHT;
-        const header = height >= width ? 58 : 43;
+        const header = height >= width ? 58 : 50;
         const zoom = Math.min(width / WIDTH, Math.max(140, height - header) / HEIGHT);
         this.effects.fit(zoom, header, Math.min(width, height));
     }

@@ -49,8 +49,11 @@ export function menuIntro(muted: () => boolean) {
         width: () => horizontal(pose().width), height: () => vertical(pose().width * 285 / 1389 * pose().squash),
         transform: () => "rotate(" + pose().angle.toFixed(2) + "deg)", objectFit: "fill",
     });
+    const fit = () => Math.min((device.width || 768) / 768, (device.height || 432) / 432);
+    const scale = signal(fit());
+    device.addEventListener("resize", () => { scale.value = fit(); });
     const stage = UIBox(axle, wheel(-118), wheel(116), clash, dance).style({
-        width: "100%", aspectRatio: 16 / 9, maxHeight: "100%", overflow: "hidden",
+        width: () => Math.round(768 * scale.value), height: () => Math.round(432 * scale.value), overflow: "hidden",
     });
     const background = UIBox(stage).style({ justifyContent: "center", alignItems: "center" });
     let timer: ReturnType<typeof setInterval> | undefined;
