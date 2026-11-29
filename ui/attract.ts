@@ -1,61 +1,51 @@
-import { gameButton } from "./theme";
+const sheets = [
+    asset("../assets/ui/dance-clash-frames-0.jpg"),
+    asset("../assets/ui/dance-clash-frames-1.jpg"),
+];
+const frameDuration = 80;
+const framesPerSheet = 55;
 
-export const TITLE_POSTER = asset("../assets/ui/dance-clash-title.jpg");
-
-export function playIntro(muted: () => boolean, done: () => void) {
-    const movie = new VideoPlayer(asset("../assets/ui/dance-clash-intro.mp4"));
-    const tapToPlay = signal(false);
-    let webCheck: ReturnType<typeof setTimeout> | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let showing = true;
-    let remaining = 9800;
-    let started = 0;
-    const finish = () => { if (showing) done(); };
-    function play() {
-        if (!showing || tapToPlay.value || timer !== undefined) return;
-        started = Date.now();
-        movie.volume = muted() ? 0 : 1;
-        movie.play();
-        if (device.platform === "web") {
-            webCheck = setTimeout(() => {
-                if (movie.time > 0) return;
-                pause();
-                remaining = 9800;
-                tapToPlay.value = true;
-            }, 1500);
+export function menuIntro(muted: () => boolean) {
+    const frame = signal(-1);
+    const layers = sheets.map((source, sheet) => UIImage(source).setSourceRect(0, 0, 480, 270).style({
+        position: "absolute", width: "100%", height: "100%", objectFit: "contain",
+        display: () => frame.value >= 0 && Math.floor(frame.value / framesPerSheet) === sheet ? "flex" : "none",
+    }));
+    const poster = UIImage(asset("../assets/ui/dance-clash-title.jpg")).style({
+        position: "absolute", width: "100%", height: "100%", objectFit: "contain",
+        display: () => frame.value < 0 ? "flex" : "none",
+    });
+    const background = UIBox(...layers, poster);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let soundTimer: ReturnType<typeof setTimeout> | undefined;
+    let horn: AudioPlayer | undefined;
+    function stop() {
+        if (timer !== undefined) clearInterval(timer);
+        if (soundTimer !== undefined) clearTimeout(soundTimer);
+        timer = soundTimer = undefined;
+        horn?.stop();
+        frame.value = -1;
+    }
+    function start() {
+        stop();
+        const began = Date.now();
+        function draw() {
+            const next = Math.floor((Date.now() - began) / frameDuration);
+            if (next >= sheets.length * framesPerSheet) { stop(); return; }
+            if (frame.value === next) return;
+            const cell = next % framesPerSheet;
+            layers[Math.floor(next / framesPerSheet)].setSourceRect(cell % 8 * 480, Math.floor(cell / 8) * 270, 480, 270);
+            frame.value = next;
         }
-        // Some desktop players do not emit completed. The clip lasts 8.8 seconds.
-        timer = setTimeout(finish, remaining);
+        draw();
+        timer = setInterval(draw, 40);
+        soundTimer = setTimeout(() => {
+            if (muted()) return;
+            horn ??= new AudioPlayer(asset("../assets/set/forklift.mp3"));
+            horn.volume = 0.33;
+            horn.time = 0;
+            horn.play();
+        }, 1150);
     }
-    function pause() {
-        if (webCheck !== undefined) clearTimeout(webCheck);
-        if (timer === undefined) return;
-        clearTimeout(timer);
-        timer = undefined;
-        remaining = Math.max(0, remaining - (Date.now() - started));
-        movie.pause();
-    }
-    movie.addEventListener("completed", finish);
-    app.addEventListener("pause", pause);
-    app.addEventListener("resume", play);
-    UIScreen(UIBox(
-        UIVideo(movie).style({ width: "100%", height: "100%", objectFit: "contain" }),
-        UIBox(
-            UIImage(TITLE_POSTER).style({ position: "absolute", width: "100%", height: "100%", objectFit: "contain" }),
-            gameButton("Смотреть заставку", () => { tapToPlay.value = false; play(); }).named("play-intro"),
-        ).style({ position: "absolute", width: "100%", height: "100%", bgColor: "#100c18",
-            alignItems: "center", justifyContent: "flex-end", paddingBottom: 62,
-            display: () => tapToPlay.value ? "flex" : "none" }),
-        UIBox(gameButton("Пропустить", finish).named("skip-intro")).style({
-            position: "absolute", right: "safe-right", bottom: "safe-bottom", padding: 10,
-        }),
-    ).style({ flex: 1 })).style({ bgColor: "#100c18" }).named("beatclash-intro")
-        .onBack(finish).onOpen(play).onClose(() => {
-            showing = false;
-            pause();
-            movie.removeEventListener("completed", finish);
-            movie.stop();
-            app.removeEventListener("pause", pause);
-            app.removeEventListener("resume", play);
-        }).open();
+    return { background, start, stop };
 }

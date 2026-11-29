@@ -31,7 +31,7 @@ const solo = createMenu((track, player) => {
 }, () => ready.value, () => loadMessage.value,
     () => home.open(), () => muted.value);
 if (/[?&]beatclash=lan(?:&|#|$)/.test(app.launchUrl ?? "")) home.openOnline();
-else home.intro();
+else home.open();
 
 loadArenaArt().then((art) => {
     session = new MatchSession(art, muted, setMuted, (activeRoom) => {

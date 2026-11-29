@@ -6,8 +6,6 @@ export type TowerPrompt = "start" | "resume" | "build" | "failed" | "locked" | "
 export function towerControls(prompt: () => TowerPrompt | undefined, value: () => number, action: () => void) {
     const buttonText = () => {
         switch (prompt()) {
-            case "start": return "Строить";
-            case "resume": return "Продолжить";
             case "reset": return "Сбросить башню";
             case "attack": return "Сбить башню";
             default: return "";
@@ -15,6 +13,8 @@ export function towerControls(prompt: () => TowerPrompt | undefined, value: () =
     };
     const statusText = () => {
         switch (prompt()) {
+            case "start": return "Кулак · начать стройку";
+            case "resume": return "Кулак · продолжить стройку";
             case "build": return "Кулак +" + value() + " · ↓ выход";
             case "failed": return "Ударь свою башню";
             case "locked": return "Стройка через " + value() + " с";
