@@ -1,5 +1,6 @@
 import type { Direction, MatchInput } from "../game/types";
 import { DIRECTION_ICONS } from "../ui/art";
+import { movementMode } from "../ui/preferences";
 
 const KEYBOARD = {
     up: ["ArrowUp", "KeyW"],
@@ -14,10 +15,14 @@ export class MatchControls {
     private readonly pointers = new Map<number, Direction>();
     private readonly buttons = new Map<Direction, UIButton>();
     private readonly pressed = signal(0);
+    private readonly stick = signal({ x: 0, y: 0 });
+    private thumb?: number;
 
     reset() {
         this.pointers.clear();
         this.pressed.value = 0;
+        this.thumb = undefined;
+        this.stick.value = { x: 0, y: 0 };
     }
 
     input(): MatchInput {
@@ -28,12 +33,15 @@ export class MatchControls {
         let mask = 0;
         for (const direction of active) mask |= LOOKUP[direction];
         if (mask !== this.pressed.value) this.pressed.value = mask;
-        return { up: active.has("up"), down: active.has("down"), left: active.has("left"), right: active.has("right") };
+        const x = active.has("left") || active.has("right") ? Number(active.has("right")) - Number(active.has("left")) : this.stick.value.x;
+        const y = active.has("up") || active.has("down") ? Number(active.has("down")) - Number(active.has("up")) : this.stick.value.y;
+        // Solo uses the analog axes. The room protocol carries eight directions in four bits.
+        const threshold = Math.max(.01, Math.hypot(x, y) * .3826834);
+        return { x, y, up: y < -threshold, down: y > threshold, left: x < -threshold, right: x > threshold };
     }
 
     widget() {
-        return UIWidget(
-            UIColumn(
+        const arrows = UIColumn(
                 this.direction("up"),
                 UIRow(
                     this.direction("left"),
@@ -41,10 +49,46 @@ export class MatchControls {
                     this.direction("right"),
                 ),
                 this.direction("down"),
-            ).style({ alignItems: "center" }),
-        ).style({
+            ).style({ alignItems: "center", display: () => movementMode.value === "arrows" ? "flex" : "none" });
+        effect(() => { void movementMode.value; this.reset(); });
+        return UIWidget(UIBox(arrows, this.joystick())).style({
             bottom: "safe-bottom", left: "safe-left", paddingLeft: 18, paddingBottom: 10,
             $portrait: { paddingLeft: 9 },
+        });
+    }
+
+    private joystick() {
+        const knob = UIBox().style({
+            position: "absolute", width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: "#92efda",
+            bgGradient: "linear-gradient(145deg, #80e0cd, #306d75)",
+            left: () => 35 + this.stick.value.x * 32, top: () => 35 + this.stick.value.y * 32,
+        });
+        const base = UIButton(knob).named("joystick").style({
+            width: 118, height: 118, padding: 0, borderRadius: 59, borderWidth: 2, borderColor: "#73b8bb",
+            bgColor: "#142638cd", display: () => movementMode.value === "joystick" ? "flex" : "none",
+        });
+        return base.onTouchStart(event => {
+            if (this.thumb !== undefined) return;
+            const bounds = base.getBoundingClientRect();
+            if (!bounds) return;
+            const id = event.pointerId;
+            this.thumb = id;
+            const cx = (bounds.left + bounds.right) / 2, cy = (bounds.top + bounds.bottom) / 2;
+            const radius = Math.max(1, (bounds.right - bounds.left) * .33);
+            const move = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+                if (this.thumb !== id) return;
+                const dx = (clientX - cx) / radius, dy = (clientY - cy) / radius;
+                const length = Math.hypot(dx, dy);
+                const scale = length <= .17 ? 0 : Math.min(1, (length - .17) / .83) / length;
+                this.stick.value = { x: dx * scale, y: dy * scale };
+            };
+            const release = () => {
+                if (this.thumb !== id) return;
+                this.thumb = undefined;
+                this.stick.value = { x: 0, y: 0 };
+            };
+            move(event);
+            event.track({ claim: true, onMove: move, onEnd: release, onCancel: release });
         });
     }
 
@@ -65,6 +109,7 @@ export class MatchControls {
                 onEnd: release,
                 onCancel: release,
                 onMove: ({ clientX, clientY }) => {
+                    if (movementMode.value !== "arrows") return;
                     const next = DIRECTIONS.find((candidate) => {
                         const bounds = this.buttons.get(candidate)?.getBoundingClientRect();
                         return bounds && bounds.left <= clientX && clientX < bounds.right &&
