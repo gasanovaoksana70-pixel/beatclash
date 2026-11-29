@@ -47,6 +47,28 @@ def outlined_first_button(path):
             return w // 2, (top[-1] + bottom[0]) // 2
     return None
 
+def primary_button(path):
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    for y in range(h // 5, h - 16, 4):
+        run = []
+        for x in range(w // 2, w - 16, 4):
+            r, g, b = im.getpixel((x, y))
+            if abs(r - 185) < 16 and abs(g - 38) < 16 and abs(b - 91) < 16:
+                run.append(x)
+            else:
+                if len(run) * 4 > w * 0.12:
+                    return (run[0] + run[-1]) // 2, min(h - 12, y + 12)
+                run = []
+    return None
+
+def emit_frame(path):
+    small = Image.open(path).convert("RGB")
+    small.thumbnail((900, 500))
+    encoded = io.BytesIO()
+    small.save(encoded, "JPEG", quality=60)
+    print("SCREEN_JPEG " + base64.b64encode(encoded.getvalue()).decode(), flush=True)
+
 def tap(label, step):
     options = [normalize(word) for word in label]
     seen = []
@@ -56,6 +78,13 @@ def tap(label, step):
         if attempt % 2:
             ocr = OUT / "contrast.png"
             ImageOps.grayscale(Image.open(view)).point(lambda v: 0 if v > 157 else 255).save(ocr)
+        if step == "04-local-track":
+            point = primary_button(view)
+            if point:
+                shell("input", "tap", *(str(n) for n in point))
+                print("Tapped the primary battle button", point, flush=True)
+                time.sleep(1)
+                return
         rows = words(ocr, "11" if attempt < 4 else "6")
         seen = [r["text"] for r in rows]
         for word in options:
@@ -75,12 +104,11 @@ def tap(label, step):
                 print("Tapped first outlined mode button", point, flush=True)
                 time.sleep(1)
                 return
+        if step == "04-local-track" and attempt >= 2:
+            w, h = Image.open(view).size
+            shell("input", "swipe", str(w*4//5), str(h*4//5), str(w*4//5), str(h//3), "500")
         time.sleep(1)
-    small = Image.open(view).convert("RGB")
-    small.thumbnail((900, 500))
-    encoded = io.BytesIO()
-    small.save(encoded, "JPEG", quality=60)
-    print("SCREEN_JPEG " + base64.b64encode(encoded.getvalue()).decode(), flush=True)
+    emit_frame(view)
     raise RuntimeError(step + " missing. Visible text: " + " ".join(seen))
 
 def open_solo_picker():
@@ -94,7 +122,7 @@ def open_solo_picker():
     tap(["Выбрать", "MP3"], "03-track")
 
 def start_and_check_audio():
-    tap(["Начать", "баттл"], "04-local-track")
+    tap(["Начать"], "04-local-track")
     uid = re.search(r"uid:(\d+)", shell("cmd", "package", "list", "packages", "-U", "com.beatclash.game")).group(1)
     for _ in range(15):
         state = shell("dumpsys", "audio")
@@ -105,5 +133,6 @@ def start_and_check_audio():
             return
         time.sleep(1)
     (OUT / "audio.txt").write_text(state, encoding="utf-8")
-    screen("05-match-audio")
+    print("\\n".join(line for line in state.splitlines() if uid in line or "state:started" in line.lower())[-3500:], flush=True)
+    emit_frame(screen("05-match-audio"))
     raise RuntimeError("Android AudioManager did not report playback from the game's UID")
