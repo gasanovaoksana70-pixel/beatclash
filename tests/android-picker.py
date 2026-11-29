@@ -1,0 +1,49 @@
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+def adb(*args):
+    return subprocess.run(["adb", *args], check=True, capture_output=True, text=True).stdout
+
+def choose_node(root, text):
+    for node in root.iter("node"):
+        label = (node.get("text", "") + " " + node.get("content-desc", "")).strip().lower()
+        if text in label:
+            x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            adb("shell", "input", "tap", str((x + right)//2), str((y + bottom)//2))
+            return True
+    return False
+
+name = "BeatClash-check.mp3"
+adb("push", "assets/set/ignition.mp3", "/sdcard/Download/" + name)
+adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Download/" + name)
+adb("logcat", "-c")
+adb("shell", "am", "start", "-n", "com.beatclash.game/.MainActivity")
+size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
+for attempt in range(20):
+    time.sleep(2)
+    window = adb("shell", "dumpsys", "window", "windows")
+    if any("documentsui" in line.lower() for line in window.splitlines() if "focus" in line.lower()):
+        break
+    adb("shell", "input", "tap", str(int(size[0])//2), str(int(size[1])//2))
+else:
+    raise RuntimeError("Android did not open DocumentsUI")
+for attempt in range(12):
+    adb("shell", "uiautomator", "dump", "/sdcard/beatclash-view.xml")
+    root = ET.fromstring(adb("shell", "cat", "/sdcard/beatclash-view.xml"))
+    if choose_node(root, "beatclash-check"): break
+    if not choose_node(root, "downloads"): choose_node(root, "show roots")
+    time.sleep(1)
+else:
+    raise RuntimeError("MP3 was missing from Android DocumentsUI")
+for attempt in range(60):
+    time.sleep(2)
+    log = adb("logcat", "-d", "-t", "4000")
+    lines = [line for line in log.splitlines() if "BEATCLASH_PICKER_" in line]
+    if lines:
+        print(lines[-1])
+        if "BEATCLASH_PICKER_PASS" in lines[-1]: break
+        raise RuntimeError("Picker integration failed")
+else:
+    raise RuntimeError("The selected file did not complete playback and analysis checks")
