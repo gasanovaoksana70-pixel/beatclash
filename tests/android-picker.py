@@ -27,6 +27,7 @@ adb("shell", "am", "start", "-n", "com.beatclash.game/.MainActivity")
 def diagnostics(*_):
     focus = adb("shell", "dumpsys", "activity", "activities")
     print("\n".join(x for x in focus.splitlines() if "ResumedActivity" in x or "mFocusedApp" in x), flush=True)
+    print(adb("logcat", "-b", "crash", "-d")[-7000:], flush=True)
     logs = adb("logcat", "-d")
     print("\n".join(x for x in logs.splitlines() if re.search(r"beatclash|lecodes|AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|BEATCLASH_", x, re.I))[-10000:], flush=True)
     sys.__excepthook__(*_)
@@ -37,8 +38,10 @@ for attempt in range(20):
     window = adb("shell", "dumpsys", "activity", "activities")
     if any("documentsui" in line.lower() for line in window.splitlines() if "resumedactivity" in line.lower()):
         break
-    if attempt > 4 and attempt % 4 == 0:
-        adb("shell", "input", "tap", str(int(size[0])//2), str(int(size[1])//2))
+    if attempt == 5:
+        messages = adb("logcat", "-d")
+        if "BEATCLASH_PICKER_FAIL" in messages or "Fatal signal" in messages:
+            raise RuntimeError("Native runtime exited before DocumentsUI opened")
 else:
     raise RuntimeError("Android did not open DocumentsUI")
 for attempt in range(12):
