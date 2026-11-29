@@ -1,3 +1,5 @@
+import pathlib
+import sys
 import re
 import subprocess
 import time
@@ -16,17 +18,27 @@ def choose_node(root, text):
     return False
 
 name = "BeatClash-check.mp3"
-adb("push", "assets/set/ignition.mp3", "/sdcard/Download/" + name)
+fixture = pathlib.Path("/tmp/beatclash-picker-fixture.mp3")
+fixture.write_bytes(pathlib.Path("assets/set/ignition.mp3").read_bytes()[:432 * 200])
+adb("push", str(fixture), "/sdcard/Download/" + name)
 adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Download/" + name)
 adb("logcat", "-c")
 adb("shell", "am", "start", "-n", "com.beatclash.game/.MainActivity")
+def diagnostics(*_):
+    focus = adb("shell", "dumpsys", "activity", "activities")
+    print("\n".join(x for x in focus.splitlines() if "ResumedActivity" in x or "mFocusedApp" in x), flush=True)
+    logs = adb("logcat", "-d")
+    print("\n".join(x for x in logs.splitlines() if re.search(r"beatclash|lecodes|AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|BEATCLASH_", x, re.I))[-10000:], flush=True)
+    sys.__excepthook__(*_)
+sys.excepthook = diagnostics
 size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
 for attempt in range(20):
     time.sleep(2)
-    window = adb("shell", "dumpsys", "window", "windows")
-    if any("documentsui" in line.lower() for line in window.splitlines() if "focus" in line.lower()):
+    window = adb("shell", "dumpsys", "activity", "activities")
+    if any("documentsui" in line.lower() for line in window.splitlines() if "resumedactivity" in line.lower()):
         break
-    adb("shell", "input", "tap", str(int(size[0])//2), str(int(size[1])//2))
+    if attempt > 4 and attempt % 4 == 0:
+        adb("shell", "input", "tap", str(int(size[0])//2), str(int(size[1])//2))
 else:
     raise RuntimeError("Android did not open DocumentsUI")
 for attempt in range(12):
