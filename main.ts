@@ -4,7 +4,7 @@ import { MatchSession } from "./scene/session";
 import { createHome } from "./ui/home";
 import { createMenu } from "./ui/menu";
 
-theme({ fontFamily: font("./assets/ui/PixelifySans.ttf") });
+theme({ fontFamily: font("./assets/ui/Monocraft.ttf") });
 
 const ready = signal(false);
 const loadMessage = signal("");

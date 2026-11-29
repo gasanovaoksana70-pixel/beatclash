@@ -8,9 +8,9 @@ type Page = "home" | "play" | "settings" | "online" | "join" | "server";
 
 function arcadeButton(label: string | (() => string), press: () => void, name: string, enabled = () => true) {
     return UIButton(UIText(label).style({
-        color: "#ffe7bb", fontSize: 19, fontWeight: 800, textAlign: "center",
+        color: "#ffe7bb", fontSize: 24, fontWeight: 400, textAlign: "center",
     })).named(name).onClick(() => { if (enabled()) press(); }).style({
-        minHeight: 46, paddingHorizontal: 14, paddingVertical: 8, justifyContent: "center", alignItems: "center",
+        minHeight: 52, paddingHorizontal: 14, paddingVertical: 8, justifyContent: "center", alignItems: "center",
         borderRadius: 8, borderWidth: 4, borderColor: "#ffe0b0",
         bgGradient: "linear-gradient(180deg, #a02262, #530c39 32%, #420b32 87%, #881851)",
         opacity: () => enabled() ? 1 : 0.5,
@@ -20,7 +20,7 @@ function arcadeButton(label: string | (() => string), press: () => void, name: s
 
 function heading(text: string | (() => string)) {
     return UIText(text).style({
-        color: "#ffe7bb", fontSize: 20, fontWeight: 800, textAlign: "center",
+        color: "#ffe7bb", fontSize: 24, fontWeight: 400, textAlign: "center",
     });
 }
 
@@ -226,7 +226,7 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
                 display: () => page.value === "home" ? "flex" : "none" }),
             UIScrollable(UIColumn(
                 UIBox(content).style({
-                    width: "100%", maxWidth: 410, padding: 10,
+                    width: "100%", maxWidth: 480, padding: 10,
                     bgColor: () => page.value === "home" ? "#00000000" : "#160d20ed",
                     borderColor: "#693557", borderWidth: () => page.value === "home" ? 0 : 1, borderRadius: 7,
                 }),

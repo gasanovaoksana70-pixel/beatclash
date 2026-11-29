@@ -9,8 +9,8 @@ export function member(role: "player" | "bot", label: Label, status: Label, pres
     return UIRow(
         UIImage(PORTRAITS[role]).style({ width: 39, height: 39, opacity: () => present() ? 1 : 0.35 }),
         UIColumn(
-            UIText(label).style({ color: palette.text, fontSize: 16, fontWeight: 800 }),
-            UIText(status).style({ color: role === "player" ? palette.player : palette.bot, fontSize: 12 }),
+            UIText(label).style({ color: palette.text, fontSize: 19, fontWeight: 400 }),
+            UIText(status).style({ color: role === "player" ? palette.player : palette.bot, fontSize: 16 }),
         ).style({ flex: 1, gap: 3 }),
         ...(extra ? [extra] : []),
     ).style({ flex: 1, minWidth: 0, gap: 8, alignItems: "center" });
@@ -52,16 +52,16 @@ export function waitingRoom(options: {
     leave: () => void;
     backId: string;
 }) {
-    const heading = (label: Label, size: number) => UIText(label).style({ color: palette.text, fontWeight: 800, fontSize: size });
+    const heading = (label: Label, size: number) => UIText(label).style({ color: palette.text, fontWeight: 400, fontSize: size });
     return UIScreen(UIScrollable(UIColumn(
-        UIRow(heading(options.title, 22).style({ flex: 1 }), gameButton("‹  Выйти", options.leave).named(options.backId))
+        UIRow(heading(options.title, 24).style({ flex: 1 }), gameButton("‹  Выйти", options.leave).named(options.backId))
             .style({ alignItems: "center", gap: 8 }),
         options.players.style({ gap: 14 }),
         UIRow(
             UIColumn(heading("Трек раунда", 17), options.music).style({ flex: 1, minWidth: 0, gap: 8 }),
             UIColumn(options.actions, roundGuide()).style({ flex: 1, minWidth: 0, gap: 8 }),
         ).style({ gap: 20, alignItems: "stretch", $portrait: { flexDirection: "column", gap: 12 } }),
-    ).style({ width: "100%", maxWidth: 840, alignSelf: "center", padding: 16, gap: 16 })).style({
+    ).style({ width: "100%", maxWidth: 1000, alignSelf: "center", padding: 16, gap: 16 })).style({
         width: "100%", height: "100%", paddingLeft: "safe-left", paddingRight: "safe-right",
         paddingTop: "safe-top", paddingBottom: "safe-bottom", showScrollbar: false,
     })).style({ bgGradient: "linear-gradient(155deg, #2c1930, #17111f 65%)" }).onBack(options.leave);
