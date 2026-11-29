@@ -9,6 +9,9 @@ import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
 
 public class PickerWebActivity extends Activity {
     private ValueCallback<Uri[]> pending;
@@ -18,6 +21,14 @@ public class PickerWebActivity extends Activity {
         WebView web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                Log.i("BeatClashWeb", "Loaded " + url);
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                Log.e("BeatClashWeb", request.getUrl() + " " + error.getDescription());
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage message) {
                 Log.i("BeatClashWeb", message.message());
@@ -33,7 +44,7 @@ public class PickerWebActivity extends Activity {
             }
         });
         setContentView(web);
-        web.loadUrl("http://localhost:4503/");
+        web.loadUrl("http://localhost:4503/play/?src=%2Fapp.js");
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {

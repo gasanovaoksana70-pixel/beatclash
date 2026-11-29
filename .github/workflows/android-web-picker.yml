@@ -55,4 +55,4 @@ jobs:
           script: |
             adb reverse tcp:4503 tcp:4503
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            python3 tests/android-picker.py --web
+            python3 tests/android-picker.py --web || { adb logcat -d -s BeatClashWeb:V; cat /tmp/beatclash-web.log; exit 1; }
