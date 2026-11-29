@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
-import { setlist, songSeconds, kickAt } from "../audio/score.js";
+import { setlist, songSeconds, kickAt } from "../audio/score.ts";
 
 const require = createRequire(import.meta.url);
 const encoder = runInNewContext(readFileSync(require.resolve("lamejs/lame.min.js"), "utf8") + "\nlamejs");

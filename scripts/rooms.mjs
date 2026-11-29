@@ -4,7 +4,7 @@ import { mkdtempSync, createReadStream } from "node:fs";
 import { writeFile, unlink, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setlist, songSeconds } from "../audio/score.js";
+import { setlist, songSeconds } from "../audio/score.ts";
 import { RoomError, RoomServer } from "../dist/lan-engine/network/room-server.js";
 
 const MAX_MP3 = 30 * 1024 * 1024;

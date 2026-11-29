@@ -33,6 +33,7 @@ loadArenaArt().then((art) => {
         else solo.open();
     });
     ready.value = true;
+    console.log("BeatClash: arena ready");
 }).catch((error) => {
     loadMessage.value = "Не удалось загрузить арену. Открой BeatClash заново.";
     console.error("BeatClash: ошибка загрузки арены", error);

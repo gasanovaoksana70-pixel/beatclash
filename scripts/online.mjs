@@ -88,7 +88,7 @@ export async function prepareAssets(options) {
 }
 
 export function onlineServer({ project, runtime, bundle, roomRequest, production = false }) {
-    const files = publicFiles({ project, runtime, bundle });
+    const files = production ? new Map() : publicFiles({ project, runtime, bundle });
     for (const [path, file] of files) {
         const runtimeAsset = path.startsWith("/play/assets/");
         const cache = runtimeAsset ? "public, max-age=86400" : path.startsWith("/public/assets/")
@@ -138,7 +138,8 @@ export function onlineServer({ project, runtime, bundle, roomRequest, production
             return res.end();
         }
         if (path === "/") {
-            res.writeHead(302, { location: production ? "/play/?src=%2Fapp.js" : "/play/?src=%2Fapp.js&beatclash=lan", "cache-control": "no-store" });
+            const target = production ? "https://github.com/gasanovaoksana70-pixel/beatclash/releases/latest/download/BeatClash.apk" : "/play/?src=%2Fapp.js&beatclash=lan";
+            res.writeHead(302, { location: target, "cache-control": "no-store" });
             return res.end();
         }
         const file = files.get(path === "/play/" ? "/play/index.html" : path);

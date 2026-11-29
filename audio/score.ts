@@ -1,5 +1,16 @@
 // Original BeatClash instrumentals. Steps are sixteenths, pitches are semitone offsets.
-export const setlist = [
+export interface ClubSong {
+    id: string;
+    name: string;
+    bpm: number;
+    root: number;
+    chords: number[];
+    riff: number[];
+    kicks: number[];
+    voice: number;
+}
+
+export const setlist: ClubSong[] = [
     { id: "ignition", name: "Зажигание", bpm: 128, root: 38, chords: [0, 3, -2, -5], riff: [0,7,12,10,7,3,5,7], kicks: [0,4,8,12], voice: 0 },
     { id: "nightbus", name: "Последний ночной", bpm: 96, root: 42, chords: [0,-4,-2,-5], riff: [7,3,2,0,3,7,10,5], kicks: [0,3,7,10,14], voice: 1 },
     { id: "laser", name: "Лазерный дождь", bpm: 142, root: 35, chords: [0,5,3,-2], riff: [12,7,10,14,7,5,3,10], kicks: [0,6,8,11], voice: 2 },
@@ -13,11 +24,11 @@ export const setlist = [
 ];
 
 export const songSeconds = 75;
-export function kickAt(song, bar, step) {
+export function kickAt(song: ClubSong, bar: number, step: number) {
     if (bar % 16 === 7 && step >= 8) return false;
     return song.kicks.includes(step) || (bar % 8 === 7 && step === 15);
 }
-export function rhythmFor(song) {
+export function rhythmFor(song: ClubSong) {
     const beats = [], accents = [];
     const stepTime = 15 / song.bpm;
     for (let n = 0; n * stepTime < songSeconds; n++) {

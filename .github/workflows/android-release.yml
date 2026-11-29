@@ -1,0 +1,97 @@
+name: Native Android release
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/android-release.yml']
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v1.1.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check whether this release is already published
+        id: release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo 'new=false' >> "$GITHUB_OUTPUT"; else echo 'new=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.new == 'true'
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        if: steps.release.outputs.new == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: 'android/**/*.gradle*'
+      - name: Compile the game and sign the installable APK
+        if: steps.release.outputs.new == 'true'
+        env:
+          SAVED_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SAVED_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          npm ci
+          npx --no-install lecodes app sync android
+          mkdir -p dist/android
+          export LECODES_ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/BeatClash.p12"
+          export LECODES_ANDROID_KEY_ALIAS=beatclash
+          if [ -n "$SAVED_KEYSTORE" ]; then
+            printf %s "$SAVED_KEYSTORE" | base64 -d > "$LECODES_ANDROID_KEYSTORE_FILE"
+            export LECODES_ANDROID_KEYSTORE_PASSWORD="$SAVED_PASSWORD"
+          else
+            if [ -n "$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')" ]; then
+              echo "Restore the original signing key for an update." >&2
+              exit 1
+            fi
+            export LECODES_ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 32)"
+            echo "::add-mask::$LECODES_ANDROID_KEYSTORE_PASSWORD"
+            keytool -genkeypair -storetype PKCS12 -keystore "$LECODES_ANDROID_KEYSTORE_FILE" -alias beatclash -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=BeatClash Android" -storepass:env LECODES_ANDROID_KEYSTORE_PASSWORD -keypass:env LECODES_ANDROID_KEYSTORE_PASSWORD
+          fi
+          export LECODES_ANDROID_KEY_PASSWORD="$LECODES_ANDROID_KEYSTORE_PASSWORD"
+          node scripts/android-signing.mjs backup android/signing-recovery.pub "$LECODES_ANDROID_KEYSTORE_FILE" dist/android/signing-backup.json
+          (cd android && bash gradlew :app:assembleRelease --no-daemon)
+          cp android/app/build/outputs/apk/release/app-release.apk dist/android/BeatClash.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/android/BeatClash.apk
+          python3 - <<'PY'
+          import zipfile, pathlib
+          with zipfile.ZipFile("dist/android/BeatClash.apk") as apk:
+              assets = apk.namelist()
+              assert "assets/app.js" in assets
+              assert sum(x.lower().endswith(".mp3") for x in assets) >= 11, [x for x in assets if x.startswith("assets/")][:40]
+              assert any(x.startswith("lib/arm64-v8a/") for x in assets)
+          PY
+          (cd dist/android && sha256sum BeatClash.apk > BeatClash.apk.sha256)
+      - name: Enable KVM
+        if: steps.release.outputs.new == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: steps.release.outputs.new == 'true'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r dist/android/BeatClash.apk
+            python3 tests/android-release.py
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.release.outputs.new == 'true'
+        with:
+          name: BeatClash-Android
+          path: dist/android
+          if-no-files-found: ignore
+      - name: Publish the verified Android installer
+        if: success() && steps.release.outputs.new == 'true'
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "BeatClash 1.1.0 · Android" --notes "Нативная Android-игра на TypeScript и LeCodes. Скачайте BeatClash.apk. Встроенные треки и режим с ботом работают офлайн. Для дуэли нужен интернет." dist/android/BeatClash.apk dist/android/BeatClash.apk.sha256 dist/android/signing-backup.json

@@ -2,7 +2,7 @@
   "name": "beatclash-lan",
   "private": true,
   "scripts": {
-    "build": "tsc network/room-server.ts --target ES2020 --module commonjs --strict --skipLibCheck --outDir dist/lan-engine && lecodes compile --entry main.ts --public-url /public --no-sourcemap -o dist/online-app.js && node scripts/production.mjs --prepare",
+    "build": "tsc network/room-server.ts --target ES2020 --module commonjs --strict --skipLibCheck --outDir dist/lan-engine",
     "start": "node scripts/production.mjs",
     "lan": "node scripts/lan.mjs",
     "online": "node scripts/lan.mjs --online",
