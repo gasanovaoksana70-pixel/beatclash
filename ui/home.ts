@@ -20,7 +20,7 @@ function arcadeButton(label: string | (() => string), press: () => void, name: s
 
 function heading(text: string | (() => string)) {
     return UIText(text).style({
-        color: "#ffe7bb", fontSize: 20, fontFamily: "monospace", fontWeight: 800, textAlign: "center",
+        color: "#ffe7bb", fontSize: 20, fontWeight: 800, textAlign: "center",
     });
 }
 
@@ -147,7 +147,6 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
         switch (page.value) {
             case "home": return [
                 UIRow(play.style({ flex: 1 }), settings.style({ flex: 1 })).style({ gap: 8 }),
-                gameButton("Повторить заставку", intro.start).named("title-replay"),
             ];
             case "play": return [
                 heading("Режим игры"),

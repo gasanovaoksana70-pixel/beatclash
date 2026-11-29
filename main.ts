@@ -4,6 +4,8 @@ import { MatchSession } from "./scene/session";
 import { createHome } from "./ui/home";
 import { createMenu } from "./ui/menu";
 
+theme({ fontFamily: font("./assets/ui/PixelifySans.ttf") });
+
 const ready = signal(false);
 const loadMessage = signal("");
 const muted = signal(localStorage.getItem("beatclash-muted") === "1");
