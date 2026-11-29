@@ -1,8 +1,6 @@
 {
   "name": "menu",
   "steps": [
-    {"expect": {"screen": "beatclash-intro", "text": "Пропустить"}},
-    {"tap": "skip-intro"},
     {"expect": {"screen": "beatclash-home", "text": "Играть"}},
     {"tap": "settings", "expect": {"text": "Звук включён"}},
     {"tap": "sound-setting", "expect": {"text": "Звук выключен"}},

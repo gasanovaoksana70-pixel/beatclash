@@ -171,6 +171,11 @@ export class MatchSession {
 
     private useItem(slot: number) {
         if (this.phase !== "playing") return;
+        const { towerPrompt, slots } = this.state.value;
+        if ((towerPrompt === "start" || towerPrompt === "resume") && slots[slot] === null) {
+            this.towerAction();
+            return;
+        }
         const actor = this.localDancer();
         const building = actor.tower.state === "building";
         if (this.online) {
@@ -241,7 +246,9 @@ export class MatchSession {
                 towerPrompt = towerValue ? "locked" : player.tower.state === "ready" ? "start" : player.tower.state === "paused" ? "resume" : "failed";
             }
         }
-        const [left, right] = building ? [null, null] : player.slots;
+        let [left, right] = player.slots;
+        if (building) left = right = null;
+        else if ((towerPrompt === "start" || towerPrompt === "resume") && left && right) left = null;
         if (previous.online === this.online?.seat && previous.phase === this.phase && previous.seconds === seconds && previous.track === track &&
             previous.player === player.score && previous.bot === bot.score && previous.slots[0] === left && previous.slots[1] === right &&
             previous.audioNeedsRetry === audioNeedsRetry && previous.cooldown === cooldown &&

@@ -1,5 +1,5 @@
 import type { LanRoom } from "../network/client";
-import { playIntro, TITLE_POSTER } from "./attract";
+import { menuIntro } from "./attract";
 import { member, trackPicker, waitingRoom } from "./lobby";
 import { gameButton, note, palette } from "./theme";
 import { movementSetting } from "./preferences";
@@ -27,6 +27,7 @@ function heading(text: string | (() => string)) {
 export function createHome(room: LanRoom, solo: () => void, ready: () => boolean,
     muted: () => boolean, toggleSound: () => void) {
     const page = signal<Page>("home");
+    const intro = menuIntro(muted);
     const play = arcadeButton("Играть", () => go("play"), "play");
     const settings = arcadeButton("Настройки", () => go("settings"), "settings");
     let codeInput: UIInput | undefined;
@@ -44,6 +45,10 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
             input?.blur();
         }
         page.value = to;
+        if (visible) {
+            if (to === "home") intro.start();
+            else intro.stop();
+        }
     };
     const roomStatus = () => note(room.status).style({ color: palette.warning, display: () => room.status() ? "flex" : "none" });
     const connect = async (host: boolean, code = "") => {
@@ -142,7 +147,7 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
         switch (page.value) {
             case "home": return [
                 UIRow(play.style({ flex: 1 }), settings.style({ flex: 1 })).style({ gap: 8 }),
-                gameButton("Повторить заставку", () => playIntro(muted, () => show("home"))).named("title-replay"),
+                gameButton("Повторить заставку", intro.start).named("title-replay"),
             ];
             case "play": return [
                 heading("Режим игры"),
@@ -217,7 +222,7 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
     const screen = UIScreen(
         UIBox(
             UIImage(asset("../assets/ui/club-depth.png")).style({ position: "absolute", width: "100%", height: "100%" }),
-            UIImage(TITLE_POSTER).style({ position: "absolute", width: "100%", height: "100%", objectFit: "contain",
+            intro.background.style({ position: "absolute", width: "100%", height: "100%",
                 display: () => page.value === "home" ? "flex" : "none" }),
             UIScrollable(UIColumn(
                 UIBox(content).style({
@@ -235,9 +240,12 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
             bgGradient: "linear-gradient(180deg, #111421, #223c55 58%, #3292b9)",
         }),
     ).style({ bgColor: "#111421" }).named("beatclash-home").onBack(back)
-        .onOpen(() => { visible = true; })
-        .onClose(() => { visible = false; codeInput?.blur(); serverInput?.blur(); });
+        .onOpen(() => { visible = true; if (page.value === "home") intro.start(); })
+        .onClose(() => { visible = false; intro.stop(); codeInput?.blur(); serverInput?.blur(); });
 
+
+    app.addEventListener("pause", intro.stop);
+    app.addEventListener("resume", () => { if (visible && page.value === "home") intro.start(); });
 
     function show(to: Page) {
         go(to);
@@ -247,7 +255,6 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
     return {
         open: () => show("home"),
         openOnline: () => show(onlinePage()),
-        intro: () => playIntro(muted, () => show("home")),
         closeRoom: () => lobby.close(),
         restoreRoom: () => room.view() ? lobby.open() : show("online"),
     };
