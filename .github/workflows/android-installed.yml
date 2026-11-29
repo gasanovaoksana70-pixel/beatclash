@@ -21,6 +21,7 @@ jobs:
           sha256sum -c BeatClash.apk.sha256
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-rus
+          python3 -m pip install -q pillow
           python3 - <<'PY'
           import pathlib, zipfile
           with zipfile.ZipFile("BeatClash.apk") as a:
