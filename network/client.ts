@@ -1,9 +1,10 @@
 import { analyzeMp3 } from "../audio/analyze";
 import type { TrackRhythm } from "../audio/rhythm";
-import { fileProblem } from "../audio/tracks";
+import { fileProblem, pickMp3, mp3Name } from "../audio/tracks";
+import { catalogTrack } from "../audio/catalog";
 import type { Track } from "../audio/tracks";
 import type { MatchInput } from "../game/types";
-import type { RoomState, RoundAction, Seat } from "./protocol";
+import type { RoomState, RoundAction, Seat, StepMessage, WireMessage } from "./protocol";
 import type { Member } from "./room-server";
 
 const PREFIX = "/beatclash-lan";
@@ -31,7 +32,7 @@ export class LanRoom {
     private readonly message = signal("");
     private readonly pending = signal(false);
     private member?: Member & { origin: string };
-    private readonly server = signal(localStorage.getItem(SERVER_KEY) ?? "");
+    private readonly server = signal(localStorage.getItem(SERVER_KEY) ?? "https://beatclash.onrender.com");
     private timer?: ReturnType<typeof setTimeout>;
     private sequence = 0;
     private actions: { sequence: number; action: RoundAction }[] = [];
@@ -40,6 +41,13 @@ export class LanRoom {
     private busy = false;
     private started = false;
     private lastContact = 0;
+    private socket?: WebSocket;
+    private mask = 0;
+    private steps: StepMessage[] = [];
+    private pingAt = 0;
+    readonly latency = signal<number | null>(null);
+    seed?: number;
+    takeSteps() { return this.steps.splice(0); }
     seat: Seat = "host";
 
     constructor(
@@ -94,6 +102,7 @@ export class LanRoom {
             this.seat = seat;
             this.state.value = this.member.room;
             this.lastContact = Date.now();
+            if (member.socketUrl) this.openSocket(member.socketUrl, member);
             this.schedule(0);
             return true;
         } catch (error) {
@@ -110,12 +119,12 @@ export class LanRoom {
         this.pending.value = true;
         this.message.value = "";
         try {
-            const file = await openFilePicker({ accept: ".mp3,audio/mpeg" });
+            const file = await pickMp3();
             if (!file || this.member !== member) return;
             const problem = fileProblem(file);
             if (problem) throw new Error(problem);
             const body = new FormData();
-            body.append("track", file);
+            body.append("track", file, mp3Name(file));
             await this.request(member, "track", { body, timeout: 90000 });
         } catch (error) {
             if (this.member === member) this.message.value = error instanceof Error ? error.message : "Не удалось выбрать трек.";
@@ -129,6 +138,41 @@ export class LanRoom {
         await this.command("ready", { headers: { "x-beatclash-revision": String(this.activeRevision) } });
     }
 
+    async chooseCatalog(id: string) {
+        if (this.seat === "host") await this.command("catalog", { headers: { "x-beatclash-song": id } });
+    }
+
+    private openSocket(url: string, member: Member) {
+        let socket: WebSocket;
+        try { socket = new WebSocket(url); } catch { return; }
+        this.socket = socket;
+        socket.addEventListener("open", () => socket.send(JSON.stringify({ code: member.room.code, token: member.token })));
+        socket.addEventListener("message", raw => {
+            if (this.socket !== socket) return;
+            let msg: WireMessage | { type: "pong"; time: number } | { type: "connected" };
+            try { msg = JSON.parse(raw); } catch { return; }
+            if (msg.type === "start" && this.loaded.value) {
+                this.seed = msg.seed;
+                this.mask = 0;
+                this.steps = [];
+                this.started = true;
+                this.begin(this.loaded.value, this);
+            } else if (msg.type === "step" && this.seed !== undefined) {
+                this.steps.push(msg);
+            } else if (msg.type === "pong") {
+                this.latency.value = Math.max(0, Date.now() - msg.time);
+            } else if (msg.type === "connected") {
+                this.pingAt = Date.now();
+                socket.send(JSON.stringify({ type: "ping", time: this.pingAt }));
+            }
+        });
+        socket.addEventListener("close", () => {
+            if (this.socket !== socket) return;
+            this.socket = undefined;
+            this.latency.value = null;
+        });
+    }
+
     async kick() { await this.command("kick"); }
 
     leave() {
@@ -139,21 +183,37 @@ export class LanRoom {
 
     async lobby() {
         const room = this.state.value;
-        if (room?.round?.ended) await this.command("lobby");
+        if (this.seed !== undefined || room?.finished || room?.round?.ended) await this.command("lobby");
+        this.seed = undefined;
         this.started = false;
         this.movement = {};
         this.actions = [];
     }
 
-    setMovement(movement: MatchInput) { this.movement = movement; }
+    setMovement(movement: MatchInput) {
+        this.movement = movement;
+        const mask = Number(!!movement.up) + 2 * Number(!!movement.down) + 4 * Number(!!movement.left) + 8 * Number(!!movement.right);
+        if (mask !== this.mask && this.seed !== undefined) this.socket?.send(JSON.stringify({ mask }));
+        this.mask = mask;
+    }
 
     action(action: RoundAction) {
+        if (this.seed !== undefined) {
+            this.socket?.send(JSON.stringify({ mask: this.mask, action }));
+            return;
+        }
         if (this.actions.length < 16) this.actions.push({ sequence: ++this.sequence, action });
     }
 
     private clear() {
         if (this.timer !== undefined) clearTimeout(this.timer);
         this.member = undefined;
+        const socket = this.socket;
+        this.socket = undefined;
+        socket?.close();
+        this.seed = undefined;
+        this.steps = [];
+        this.latency.value = null;
         this.state.value = null;
         this.loaded.value = null;
         this.activeRevision = 0;
@@ -185,6 +245,11 @@ export class LanRoom {
     }
 
     private async download(member: Member & { origin: string }, info: NonNullable<RoomState["track"]>) {
+        if (info.catalogId) {
+            this.loaded.value = catalogTrack(info.catalogId) ?? null;
+            if (this.loaded.value) this.activeRevision = info.revision;
+            return;
+        }
         if (this.busy) return;
         this.busy = true;
         try {
@@ -214,7 +279,11 @@ export class LanRoom {
         const actions = this.actions.slice();
         const sentAt = Date.now();
         try {
-            const response = await this.request(member, "poll", this.started ? {
+            if (this.socket && this.latency.value !== null && sentAt - this.pingAt >= 3000) {
+                this.pingAt = sentAt;
+                this.socket.send(JSON.stringify({ type: "ping", time: sentAt }));
+            }
+            const response = await this.request(member, "poll", this.started && this.seed === undefined ? {
                 body: JSON.stringify({ movement: this.movement, actions }),
                 headers: { "content-type": "application/json" }, timeout: 1600,
             } : { timeout: 2500 });
@@ -231,14 +300,16 @@ export class LanRoom {
             if (room.startsIn === null) {
                 if (this.started) {
                     this.started = false;
+                    this.seed = undefined;
+                    this.steps = [];
                     this.movement = {};
                     this.actions = [];
-                    if (!old?.round?.ended) {
+                    if (!old?.finished && !old?.round?.ended) {
                         this.message.value = "Второй игрок вышел из матча.";
                         this.disconnected();
                     }
                 }
-            } else if (!this.started && !room.round?.ended && this.loaded.value) {
+            } else if (!room.lockstep && !this.started && !room.round?.ended && this.loaded.value) {
                 const remaining = room.startsIn - (Date.now() - sentAt) / 2;
                 if (remaining <= 12 || room.round) {
                     this.started = true;
@@ -257,6 +328,7 @@ export class LanRoom {
                 return;
             }
         }
-        if (this.member === member) this.schedule(this.started && !this.state.value?.round?.ended ? 28 : 350);
+        if (this.member === member) this.schedule(this.seed !== undefined ? 1000 :
+            this.started && !this.state.value?.round?.ended ? 28 : 350);
     }
 }

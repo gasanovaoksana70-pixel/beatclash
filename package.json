@@ -5,11 +5,14 @@
     "build": "tsc network/room-server.ts --target ES2020 --module commonjs --strict --skipLibCheck --outDir dist/lan-engine && lecodes compile --entry main.ts --public-url /public --no-sourcemap -o dist/online-app.js && node scripts/production.mjs --prepare",
     "start": "node scripts/production.mjs",
     "lan": "node scripts/lan.mjs",
-    "online": "node scripts/lan.mjs --online"
+    "online": "node scripts/lan.mjs --online",
+    "postinstall": "node scripts/soundtrack.mjs"
   },
   "dependencies": {
     "lecodes-cli": "2.14.10",
     "typescript": "5.9.3",
-    "music-metadata": "11.12.0"
+    "music-metadata": "11.12.0",
+    "ws": "8.20.1",
+    "lamejs": "1.2.1"
   }
 }

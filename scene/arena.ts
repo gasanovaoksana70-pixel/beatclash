@@ -56,6 +56,8 @@ export class ArenaView {
     private readonly pickups: Sprite[] = [];
     private readonly giftWarnings: Sprite[] = [];
     private readonly warnings: Sprite[] = [];
+    private readonly debris: Sprite[] = [];
+    private readonly discarded: Sprite[] = [];
     private readonly captions: Text2D[] = [];
 
     constructor(private readonly scene: Scene2D, private readonly art: ArenaArt, match: BattleEngine) {
@@ -159,7 +161,10 @@ export class ArenaView {
             this.breach.position = [hole.x, worldY(hole.y)];
             const texture = hole.phase === "open" ? this.art.opening : this.art.cracking;
             if (this.breach.texture !== texture) this.breach.texture = texture;
-            this.breach.opacity = hole.phase === "open" ? 1 : 0.55 + Math.min(0.45, hole.age);
+            const closure = Math.min(1, Math.max(0, (match.wallBreak?.ttl ?? 0) / 1.6));
+            const fade = closure * closure * (3 - 2 * closure);
+            this.breach.opacity = hole.phase === "open" ? fade : 0.55 + Math.min(0.45, hole.age);
+            this.breach.size = [156 * (0.82 + 0.18 * fade), 132 * (0.82 + 0.18 * fade)];
         }
 
         this.renderPool(this.flying, match.throws, () => this.item(6), (sprite, flight) => {
@@ -185,10 +190,43 @@ export class ArenaView {
             sprite.color = hazard.kind === "goose" ? "#e8f4cd" : "#ff6d94";
             sprite.opacity = (0.24 + (1 - hazard.time / hazard.total) * 0.66) * (0.64 + 0.36 * pulse);
         });
+        this.drawFragments(match);
+        this.renderPool(this.discarded, match.events.filter(e => e.type === "discard" && !!e.item), () => this.item(5), (sprite, e) => {
+            const t = Math.max(0, Math.min(1, (e.total - e.ttl - 0.22) / 1.15));
+            sprite.visible = t > 0;
+            const destX = e.x < WIDTH / 2 ? WIDTH * 0.85 : WIDTH * 0.15;
+            const x = e.x + (destX - e.x) * t;
+            const y = e.y - 42 + (HEIGHT - 32 - e.y + 42) * t - Math.sin(Math.PI * t) * 160;
+            this.placeItem(sprite, e.item === "goose" ? "gooseItem" : e.item!, x, y, 42 - 24 * t, 0);
+            sprite.rotation = t * (destX > e.x ? 540 : -540);
+            sprite.opacity = Math.min(1, (1 - t) * 7);
+        });
         this.effects.draw(match, music, cameraActive);
         this.renderPool(this.captions, match.events.filter(({ text }) => text.length > 0), () => this.caption(20, 7), (label, event) => {
             this.drawEvent(label, event);
         });
+    }
+
+    private drawFragments(match: BattleEngine) {
+        const burst = match.events.find(e => e.type === "gooseBreach");
+        for (let i = 0; i < (burst ? 18 : this.debris.length); i++) {
+            let sprite = this.debris[i];
+            if (!burst) { sprite.visible = false; continue; }
+            if (!sprite) {
+                sprite = new Sprite({ texture: this.art.stage, anchor: [0.5, 0.5], renderPriority: 6 });
+                this.debris.push(sprite);
+                this.scene.add(sprite);
+            }
+            const t = 1 - burst.ttl / burst.total;
+            const dx = i % 6 - 2.5, dy = Math.floor(i / 6) - 1;
+            const w = 11 + i % 4 * 4, h = 9 + i % 3 * 3;
+            sprite.setFramePx(Math.round(burst.x + dx * 15), Math.round(burst.y + dy * 17), w, h);
+            sprite.visible = true;
+            sprite.position = [burst.x + dx * (13 + 96 * t), worldY(burst.y + dy * (14 + 54 * t) - (65 + i % 5 * 19) * t + 175 * t * t)];
+            sprite.rotation = (i % 2 ? 1 : -1) * (120 + i * 9) * t;
+            sprite.size = [w * (1.35 - t * 0.4), h * (1.35 - t * 0.4)];
+            sprite.opacity = Math.min(1, (1 - t) * 4);
+        }
     }
 
     private drawLights(match: BattleEngine) {
@@ -256,6 +294,18 @@ export class ArenaView {
 
     private drawEvent(label: Text2D, event: MatchEvent) {
         if (label.text !== event.text) label.text = event.text;
+        const damage = event.type === "hit" && event.text.startsWith("−");
+        if (damage) {
+            const age = event.total - event.ttl;
+            const t = age / event.total;
+            label.color = age < 0.10 ? "#fff4d9" : "#ff525e";
+            label.scale = Math.max(1, 0.55 / this.scene.camera.zoom) * (1.9 + 1.05 * Math.exp(-age * 10));
+            label.position = [event.x + (event.actorId === "bot" ? 1 : -1) * 20 * t,
+                worldY(Math.max(22, event.y - 108 - 38 * (1 - (1 - t) ** 2)))];
+            label.opacity = Math.min(1, (1 - t) * 5);
+            return;
+        }
+        label.opacity = 1;
         label.color = event.color;
         const height = event.type.startsWith("mix") ? 147 : 65;
         const age = event.total - event.ttl;

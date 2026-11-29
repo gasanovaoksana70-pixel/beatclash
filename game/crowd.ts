@@ -122,9 +122,10 @@ export function advanceGeese(this: BattleEngine) {
         hole.age = this.elapsed - hole.createdAt;
         if (hole.phase === "cracking" && hole.age + 1e-9 >= ARENA_CRACK_TIME) {
             hole.phase = "open";
-            this.events.push({ type: "gooseBreach", text: "", x: hole.x, y: hole.y, ttl: 0.65, total: 0.65, color: "#ffdcad" });
+            this.events.push({ type: "gooseBreach", text: "", x: hole.x, y: hole.y, ttl: 1.05, total: 1.05, color: "#ffdcad" });
         }
     }
+    if (!this.wallBreak) this.wallHoles.length = 0;
     this.goosePasses = this.goosePasses.filter((pass)=>{
         const { from, target, exit, launchesAt, dropsAt, exitsAt, impactsAt } = pass;
         if (this.elapsed >= Math.max(exitsAt, impactsAt)) return false;

@@ -6,11 +6,14 @@ import { createMp3Decoder } from "./vendor/minimp3";
 // used by FetchResponse.bytes(). Reading the handle directly keeps ownership with File.
 declare const _creatorFetch: { toBytes(id: number): Uint8Array };
 
-function readFile(file: File) {
+async function readFile(file: File) {
+    const readable = file as File & { bytes?: () => Uint8Array | Promise<Uint8Array>; arrayBuffer?: () => Promise<ArrayBuffer> };
+    if (typeof readable.bytes === "function") return await readable.bytes();
+    if (typeof readable.arrayBuffer === "function") return new Uint8Array(await readable.arrayBuffer());
     const handle = (file as File & { _h?: { id: number } })._h;
     if (!handle || typeof _creatorFetch === "undefined") throw new Error("File bytes unavailable");
     const bytes = _creatorFetch.toBytes(handle.id);
-    if (bytes.length !== file.size) throw new Error("Incomplete MP3");
+    if (!bytes.length || (file.size > 0 && bytes.length !== file.size)) throw new Error("Incomplete MP3");
     return bytes;
 }
 
@@ -105,6 +108,7 @@ export async function analyzeMp3(bytes: Uint8Array, active: () => boolean = () =
 }
 
 export async function analyzePickedTrack(file: File, active: () => boolean) {
-    return analyzeMp3(readFile(file), active);
+    const bytes = await readFile(file);
+    if (active() && bytes.length <= 30 * 1024 * 1024) return analyzeMp3(bytes, active);
 }
 

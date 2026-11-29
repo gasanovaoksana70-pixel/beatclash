@@ -11,3 +11,4 @@ tests/.shots/
 node_modules/
 
 dist/
+assets/set/

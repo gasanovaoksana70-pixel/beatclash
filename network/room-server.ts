@@ -1,14 +1,15 @@
 import { BattleEngine } from "../game/match";
 import type { MatchInput } from "../game/types";
-import type { RoomState, RoundAction } from "./protocol";
+import type { RoomState, RoundAction, WireMessage } from "./protocol";
 
-export type Member = { token: string; room: RoomState };
+export type Member = { token: string; room: RoomState; socketUrl?: string };
 export type TrackInfo = NonNullable<RoomState["track"]>;
 type RoundInput = {
     movement?: MatchInput;
     actions?: { sequence: number; action: RoundAction }[];
 };
-type Player = { token: string; seen: number; ready: boolean; inLobby: boolean; movement: MatchInput; sequence: number };
+type Player = { token: string; seen: number; ready: boolean; inLobby: boolean; movement: MatchInput; sequence: number;
+    send?: (message: WireMessage) => void; mask: number; actions: RoundAction[] };
 
 export class RoomError extends Error {
     constructor(readonly status: number, message: string) { super(message); }
@@ -21,13 +22,16 @@ export class RoomServer {
     private engine: BattleEngine | null = null;
     private lastTick = 0;
     private track: TrackInfo | null = null;
+    private lockstep = false;
+    private frame = -1;
+    private finished = false;
 
     constructor(readonly code: string, token: string, private readonly now: () => number = Date.now) {
         this.host = this.makePlayer(token);
     }
 
     private makePlayer(token: string): Player {
-        return { token, seen: this.now(), ready: false, inLobby: true, movement: {}, sequence: 0 };
+        return { token, seen: this.now(), ready: false, inLobby: true, movement: {}, sequence: 0, mask: 0, actions: [] };
     }
 
     member(): Member {
@@ -53,10 +57,29 @@ export class RoomServer {
         if (this.startsAt !== null) throw new RoomError(409, "Раунд уже начался.");
     }
 
-    chooseTrack(token: string | undefined, name: string, duration: number): TrackInfo {
+    attach(token: string, send: (message: WireMessage) => void) {
+        const player = this.player(token);
+        if (player.send || this.startsAt !== null) throw new RoomError(409, "Соединение уже открыто.");
+        player.send = send;
+        return {
+            input: (mask: number, action?: RoundAction) => {
+                if (this.player(token) !== player || !this.lockstep || this.finished) return;
+                player.seen = this.now();
+                player.mask = Number.isInteger(mask) ? mask & 15 : 0;
+                if (player.actions.length < 16 && (action === "mix" || action === 0 || action === 1)) player.actions.push(action);
+            },
+            close: () => {
+                if (player.send !== send) return;
+                player.send = undefined;
+                if (this.lockstep && (player === this.host || player === this.guest)) this.resetRound();
+            },
+        };
+    }
+
+    chooseTrack(token: string | undefined, name: string, duration: number, catalogId?: string): TrackInfo {
         this.authorizeTrack(token);
         if (!Number.isFinite(duration) || duration <= 0) throw new RoomError(400, "Не удалось прочитать MP3.");
-        this.track = { name: name.slice(0, 180), duration: Math.min(75, duration), revision: (this.track?.revision ?? 0) + 1 };
+        this.track = { name: name.slice(0, 180), duration: Math.min(75, duration), revision: (this.track?.revision ?? 0) + 1, catalogId };
         this.resetRound();
         return this.track;
     }
@@ -79,7 +102,7 @@ export class RoomServer {
         switch (action) {
             case "kick":
                 if (player !== this.host) throw new RoomError(403, "Удалить игрока может только хост.");
-                if (this.startsAt !== null && !(this.engine?.ended && this.host.inLobby)) {
+                if (this.startsAt !== null && !((this.finished || this.engine?.ended) && this.host.inLobby)) {
                     throw new RoomError(409, "Раунд уже начался.");
                 }
                 this.guest = undefined;
@@ -94,10 +117,11 @@ export class RoomServer {
                     this.host.inLobby = false;
                     this.guest.inLobby = false;
                     this.startsAt = this.now() + 2500;
+                    this.lockstep = Boolean(this.host.send && this.guest.send);
                 }
                 break;
             case "lobby":
-                if (this.engine?.ended) {
+                if (this.finished || this.engine?.ended) {
                     player.inLobby = true;
                     if (this.host.inLobby && this.guest?.inLobby) this.resetRound();
                 }
@@ -135,6 +159,23 @@ export class RoomServer {
             return;
         }
         if (!guest || !this.track || this.startsAt === null || now < this.startsAt || this.engine?.ended) return;
+        if (this.lockstep) {
+            if (this.finished) return;
+            const send = (message: WireMessage) => { this.host.send?.(message); guest.send?.(message); };
+            if (this.frame < 0) {
+                this.frame = 0;
+                send({ type: "start", seed: Math.floor(Math.random() * 0x100000000) });
+            }
+            const last = Math.ceil(this.track.duration * 60);
+            const frame = Math.min(last, Math.floor((now - this.startsAt) * 0.06));
+            if (frame > this.frame) {
+                send({ type: "step", frame, masks: [this.host.mask, guest.mask],
+                    actions: [this.host.actions.splice(0), guest.actions.splice(0)] });
+                this.frame = frame;
+                this.finished = frame === last;
+            }
+            return;
+        }
         if (!this.engine) {
             this.engine = new BattleEngine();
             this.engine.start(this.track.duration);
@@ -146,7 +187,15 @@ export class RoomServer {
     }
 
     private resetRound() {
+        if (this.lockstep) {
+            this.host.send?.({ type: "stop" });
+            this.guest?.send?.({ type: "stop" });
+        }
+        this.frame = -1;
+        this.finished = this.lockstep = false;
         const reset = (player: Player) => {
+            player.mask = 0;
+            player.actions.length = 0;
             player.ready = false;
             player.inLobby = true;
             player.movement = {};
@@ -162,6 +211,7 @@ export class RoomServer {
         return {
             code: this.code, guest: Boolean(this.guest), hostReady: this.host.ready, guestReady: this.guest?.ready ?? false,
             track: this.track, startsIn: this.startsAt === null ? null : Math.max(0, this.startsAt - this.now()),
+            lockstep: this.lockstep, finished: this.finished || !!engine?.ended,
             round: engine && {
                 player: engine.player, bot: engine.bot, elapsed: engine.elapsed, duration: engine.duration, ended: engine.ended,
                 hazards: engine.hazards, throws: engine.throws, pickups: engine.pickups, events: engine.events,

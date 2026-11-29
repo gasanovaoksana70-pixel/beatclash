@@ -14,7 +14,11 @@ export function perform(this: BattleEngine, actor: Dancer, rival: Dancer, slot: 
     actor.attackType = item ?? "punch";
     actor.attack = item === "hammer" ? 0.45 : 0.24;
     actor.cooldown = actor.cooldownTotal = item ? 0.65 : 1.08;
-    if (item) actor.slots[slot] = null;
+    if (item) {
+        actor.slots[slot] = null;
+        this.events.push({ type: "discard", text: "", x: actor.x, y: actor.y, actorId: actor.id,
+            item, ttl: 1.4, total: 1.4, color: "#ffdf84" });
+    }
     if (item === "cross") {
         actor.shield = 10;
         this.feedback("shield", "Щит · 10 с", actor, "#ffe28a");

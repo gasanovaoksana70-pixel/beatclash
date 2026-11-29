@@ -1,6 +1,7 @@
 import { RoundAudio } from "../audio/music";
 import type { Track } from "../audio/tracks";
 import { BattleEngine } from "../game/match";
+import { applyInputStep, seededRandom } from "../game/replay";
 import { mixMultiplier, mixProgress } from "../game/mix";
 import { arenaFree } from "../game/world";
 import type { LanRoom } from "../network/client";
@@ -24,7 +25,8 @@ const initialHud: HudState = { phase: "playing", player: 0, bot: 0, seconds: 0, 
 
 export class MatchSession {
     private readonly scene = new Scene2D({ background: "#1b1421", filter: "nearest" });
-    private readonly match = new BattleEngine();
+    private match = new BattleEngine();
+    private networkFrame = 0;
     private readonly controls = new MatchControls();
     private readonly movementWidget = this.controls.widget();
     private readonly state = signal<HudState>(initialHud);
@@ -90,6 +92,8 @@ export class MatchSession {
         this.controls.reset();
         this.handled = new WeakSet();
         this.roundLength = track.duration;
+        this.match = new BattleEngine(online?.seed === undefined ? Math.random : seededRandom(online.seed));
+        this.networkFrame = 0;
         this.match.start(track.duration);
         this.audio = new RoundAudio(track, this.muted.value, () => { if (!this.online) this.finish(); }, prepared);
         this.setPhase("playing");
@@ -215,6 +219,16 @@ export class MatchSession {
         const online = this.online;
         if (!online || this.phase === "ended") return;
         online.setMovement(this.phase === "playing" ? this.controls.input() : {});
+        if (online.seed !== undefined) {
+            for (const step of online.takeSteps()) this.networkFrame = applyInputStep(this.match, this.networkFrame, step);
+            this.audio?.monitor(Math.min(dt, 0.1));
+            this.audio?.sync(this.match.elapsed);
+            this.drawMatch();
+            this.playFeedback();
+            if (this.match.ended) this.finish();
+            else this.syncHud();
+            return;
+        }
         const snapshot = online.view()?.round;
         if (!snapshot) return;
         Object.assign(this.match, snapshot);
