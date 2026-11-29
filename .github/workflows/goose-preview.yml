@@ -1,4 +1,4 @@
-name: Goose flight Android preview
+name: BeatClash landscape Android preview
 on:
   push:
     branches: ['qa/goose-target-lane-android']
@@ -28,17 +28,41 @@ jobs:
       - name: Package an Android preview alongside the installed game
         run: |
           npx --no-install lecodes app sync android
-          sed -i 's/applicationId = "com.beatclash.game"/applicationId = "com.beatclash.game.goosepreview"/' android/app/build.gradle.kts
+          sed -i 's/applicationId = "com.beatclash.game"/applicationId = "com.beatclash.game.preview"/' android/app/build.gradle.kts
           cd android
           bash gradlew :app:assembleDebug --no-daemon
       - name: Verify the APK and its Android package
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk BeatClash-Goose-Preview.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify BeatClash-Goose-Preview.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging BeatClash-Goose-Preview.apk > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.beatclash.game.goosepreview'" "$RUNNER_TEMP/badging"
-          unzip -tq BeatClash-Goose-Preview.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk BeatClash-Preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify BeatClash-Preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging BeatClash-Preview.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.beatclash.game.preview'" "$RUNNER_TEMP/badging"
+          unzip -tq BeatClash-Preview.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the updated game with a portrait device setting
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r BeatClash-Preview.apk
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 0
+            adb logcat -c
+            adb shell am start -W -n com.beatclash.game.preview/com.beatclash.game.MainActivity
+            timeout 100 bash -c 'until adb logcat -d | grep -F "BeatClash: arena ready" >/dev/null; do sleep 2; done'
+            adb exec-out screencap -p > "$RUNNER_TEMP/landscape.png"
+            python3 -c "import os,pathlib,struct; size=struct.unpack('>II',(pathlib.Path(os.environ['RUNNER_TEMP'])/'landscape.png').read_bytes()[16:24]);print('Android viewport',size);assert size[0]>size[1]"
+            adb shell pidof com.beatclash.game.preview
       - uses: actions/upload-artifact@v4
         with:
-          name: BeatClash-Goose-Preview
-          path: BeatClash-Goose-Preview.apk
+          name: BeatClash-Preview
+          path: BeatClash-Preview.apk

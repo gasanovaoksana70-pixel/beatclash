@@ -39,8 +39,10 @@ export class MatchSession {
     private handled = new WeakSet<MatchEvent>();
     private roundLength = 0;
     private phase: RoundPhase = "playing";
+    private settingsFromPause = false;
     private readonly hud = createHud(() => this.state.value, () => this.muted.value, {
         pause: () => this.pause(),
+        settings: () => this.openSettings(),
         resume: () => this.resume(),
         rematch: () => {
             if (this.online) this.leaveView();
@@ -55,9 +57,9 @@ export class MatchSession {
     constructor(art: ArenaArt, private readonly muted: { value: boolean }, private readonly setMuted: (value: boolean) => void,
         private readonly returnToMenu: (room?: LanRoom) => void) {
         this.view = new ArenaView(this.scene, art, this.match);
-        this.scene.widgets(this.hud.header, this.hud.tag, this.movementWidget, this.hud.slots, this.hud.mix, this.hud.dialog);
+        this.scene.widgets(this.hud.header, this.movementWidget, this.hud.slots, this.hud.mix, this.hud.dialog);
         this.scene.system(RoundSystem, { tick: (dt) => this.tick(dt) });
-        this.scene.onBack(() => this.pause());
+        this.scene.onBack(() => this.back());
         this.scene.onOpen(() => {
             this.view.fit();
             app.setKeepAwake(true);
@@ -69,13 +71,15 @@ export class MatchSession {
             app.setKeepAwake(false);
         });
         device.addEventListener("resize", () => this.view.fit());
-        app.addEventListener("pause", () => this.pause());
+        app.addEventListener("pause", () => {
+            this.controls.reset();
+            if (this.online) this.online.setMovement({});
+            else this.pause();
+        });
         Input.on("keydown", ({ code, repeat }) => {
             if (repeat || Scene2D.active !== this.scene) return;
             if (code === "Escape") {
-                if (this.phase === "paused") this.resume();
-                else if (this.phase === "ended") this.leaveView();
-                else this.pause();
+                this.back();
             }
             if (code === "KeyQ") this.useItem(0);
             if (code === "KeyE") this.useItem(1);
@@ -121,18 +125,37 @@ export class MatchSession {
     }
 
     private pause() {
-        if (this.phase !== "playing") return;
+        if (this.phase !== "playing" || this.online) return;
         if (!this.audio || Scene2D.active !== this.scene) return;
         this.controls.reset();
-        this.online?.setMovement({});
-        if (!this.online) this.audio.pause();
+        this.audio.pause();
         this.setPhase("paused");
     }
 
     private resume() {
-        if (this.phase !== "paused" || !this.audio) return;
+        if ((this.phase !== "paused" && this.phase !== "settings") || !this.audio) return;
+        if (this.phase === "settings" && this.settingsFromPause) {
+            this.setPhase("paused");
+            return;
+        }
         if (!this.online) this.audio.play();
         this.setPhase("playing");
+    }
+
+    private openSettings() {
+        if (!this.audio || (this.phase !== "playing" && this.phase !== "paused")) return;
+        this.settingsFromPause = this.phase === "paused";
+        this.controls.reset();
+        if (this.online) this.online.setMovement({});
+        else if (!this.settingsFromPause) this.audio.pause();
+        this.setPhase("settings");
+    }
+
+    private back() {
+        if (this.phase === "ended") this.leaveView();
+        else if (this.phase !== "playing") this.resume();
+        else if (this.online) this.openSettings();
+        else this.pause();
     }
 
     private finish() {
@@ -166,10 +189,10 @@ export class MatchSession {
     }
 
     private toggleMute() {
-        if (this.phase === "playing" && this.audio?.needsRetry) {
+        if (this.audio?.needsRetry) {
             this.setMuted(false);
             this.audio.setMuted(false);
-            this.audio.play();
+            if (this.online || this.phase === "playing") this.audio.play();
             if (this.online) this.audio.sync(this.match.elapsed);
         } else {
             this.setMuted(!this.muted.value);
@@ -194,7 +217,7 @@ export class MatchSession {
         const { elapsed } = this.match;
         const seconds = this.phase === "ended" ? 0 : Math.max(0, Math.ceil(this.roundLength - elapsed));
         const track = this.track?.name ?? "";
-        const audioNeedsRetry = this.phase === "playing" && !this.muted.value && Boolean(this.audio?.needsRetry);
+        const audioNeedsRetry = !this.muted.value && Boolean(this.audio?.needsRetry);
         const cooldown = player.cooldownTotal > 0 ? Math.round(100 * player.cooldown / player.cooldownTotal) / 100 : 0;
         const atDeck = this.phase === "playing" && player.inZone && !player.moving && arenaFree(player);
         const run = player.mix;

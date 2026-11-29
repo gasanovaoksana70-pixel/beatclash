@@ -4,15 +4,15 @@ export const STAGE_IMAGE = asset("../assets/arena/stage.png");
 export const ACTOR_CELL = 128;
 export const FIGHTER_IMAGES = {
     player: asset("../assets/arena/glasses.png"),
-    bot: asset("../assets/arena/turquoise.png"),
+    bot: asset("../assets/arena/jacket.png"),
 };
 export const FIGHTER_TAGS = {
     player: asset("../assets/arena/tag-player.png"),
     bot: asset("../assets/arena/tag-bot.png"),
 };
 export const AUDIENCE_IMAGES = [
-    asset("../assets/arena/jacket.png"), asset("../assets/arena/burgundy.png"),
-    asset("../assets/arena/white.png"), FIGHTER_IMAGES.player,
+    asset("../assets/arena/turquoise.png"), asset("../assets/arena/burgundy.png"),
+    asset("../assets/arena/white.png"),
 ];
 export const CROWD_ROWS = [1, 1, 3, 1, 2];
 export const audienceSize = (index: number) => (49 + index % 4 * 3) / 82 * ACTOR_CELL;
