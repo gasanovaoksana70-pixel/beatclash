@@ -5,6 +5,7 @@ import { worldY } from "./layout";
 import type { CameraOffset } from "./music-shake";
 
 const { width: WIDTH, height: HEIGHT } = ARENA_SIZE;
+const CAMERA_SHAKE_GAIN = 2 / 3;
 const FACING_ANGLE = { right: 0, up: 90, left: 180, down: -90 };
 
 interface Burst {
@@ -221,9 +222,12 @@ export class ArenaEffects {
         const rebound = Math.max(0, age - 0.045);
         const x = side * force * Math.cos(rebound * 57);
         const y = force * 0.38 * Math.cos(rebound * 73 + 0.72);
-        this.scene.camera.zoom = zoom;
+        this.scene.camera.zoom = this.zoom + (zoom - this.zoom) * CAMERA_SHAKE_GAIN;
         // Musical recoil is expressed in arena units, like the reference canvas.
-        this.scene.camera.position = [WIDTH / 2 + x / zoom - (music?.x ?? 0), this.cameraY + y / zoom + (music?.y ?? 0)];
+        this.scene.camera.position = [
+            WIDTH / 2 + (x / zoom - (music?.x ?? 0)) * CAMERA_SHAKE_GAIN,
+            this.cameraY + (y / zoom + (music?.y ?? 0)) * CAMERA_SHAKE_GAIN,
+        ];
     }
 
     private paint(kind: keyof ArenaEffects["texture"], x: number, y: number, w: number, h: number,
