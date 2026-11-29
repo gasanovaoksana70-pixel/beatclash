@@ -42,7 +42,7 @@ function score(role: "player" | "bot", value: () => number, online?: () => Seat 
         $portrait: { width: 34, height: 34 },
     });
     const numbers = UIColumn(
-        UIText(() => online?.() ? (online() === "host") === facingRight ? "ТЫ" : "СОПЕРНИК" : facingRight ? "ИГРОК" : "БОТ").style({ fontSize: 8, fontWeight: 700, letterSpacing: 1.2, color }),
+        UIText(() => online?.() ? (online() === "host") === facingRight ? "ТЫ" : "СОПЕРНИК" : facingRight ? "ИГРОК" : "БОТ").style({ fontSize: 12, fontWeight: 400, letterSpacing: 1.2, color }),
         UIText(() => String(value()).padStart(4, "0")).style({
             fontSize: 20, letterSpacing: 1, color: palette.text,
         }),
@@ -58,7 +58,7 @@ export function scoreboard(
 ) {
     const clock = UIColumn(
         UIText("◷ РАУНД").style({
-            letterSpacing: 1.2, fontSize: 8, color: "#b4a1bc", textAlign: "center",
+            letterSpacing: 1.2, fontSize: 12, color: "#e2d7e7", textAlign: "center",
         }),
         UIText(() => {
             const seconds = state().seconds;
@@ -76,7 +76,7 @@ export function scoreboard(
         display: () => controls.online() ? "none" : "flex",
     }).named("pause").onClick(controls.pause),
     UIButton(UIText("⚙").style({
-        fontSize: 17, color: palette.text, fontWeight: 700, textAlign: "center",
+        fontSize: 17, color: palette.text, fontWeight: 400, textAlign: "center",
     })).style({
         width: 32, height: 36, bgColor: "#39253a", borderRadius: 6, borderColor: "#6e4462", borderWidth: 1,
         alignItems: "center", justifyContent: "center", $pressed: { bgColor: "#66415e" },
@@ -87,7 +87,7 @@ export function scoreboard(
         UIRow(clock, ...pauseButton).style({ gap: 6, alignItems: "center" }),
         score("bot", () => controls?.online() === "guest" ? state().player : state().bot, controls?.online),
     ).style({
-        height: 43, paddingHorizontal: 13, gap: 8, alignItems: "center",
+        height: 50, paddingHorizontal: 13, gap: 8, alignItems: "center",
         backgroundImage: asset("../assets/ui/scoreboard.png"), backgroundSize: "fill",
         $portrait: { height: 58, paddingHorizontal: 8 },
     });
@@ -150,7 +150,7 @@ export function createHud(state: () => HudState, muted: () => boolean, actions: 
         if (phase === "paused") return "Пауза";
         if (phase === "settings") return "Настройки";
         return player === bot ? "Ничья" : player > bot ? "Ты победил!" : state().online ? "Соперник победил" : "Бот победил";
-    }).style({ color: palette.text, fontSize: 30, fontWeight: 800, textAlign: "center" });
+    }).style({ color: palette.text, fontSize: 30, fontWeight: 400, textAlign: "center" });
     const dialog = UIWidget(UIColumn(
         title,
         note(() => {

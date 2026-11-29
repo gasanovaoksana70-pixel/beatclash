@@ -28,7 +28,7 @@ export async function loadArenaArt() {
         Texture2D.load(FIGHTER_TAGS.bot),
         Texture2D.load(asset("../assets/arena/zone-idle.png")),
         Texture2D.load(asset("../assets/arena/zone-active.png")),
-        Font2D.load(asset("../assets/ui/PixelifySans.ttf")),
+        Font2D.load(asset("../assets/ui/Monocraft.ttf")),
     ]);
     return { stage, player, bot, crowd, items, effects, cracking, opening, tagPlayer, tagBot, zoneIdle, zoneActive, letters };
 }
