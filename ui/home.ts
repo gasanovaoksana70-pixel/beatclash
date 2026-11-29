@@ -28,8 +28,6 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
     muted: () => boolean, toggleSound: () => void) {
     const page = signal<Page>("home");
     const intro = menuIntro(muted);
-    const play = arcadeButton("Играть", () => go("play"), "play");
-    const settings = arcadeButton("Настройки", () => go("settings"), "settings");
     let codeInput: UIInput | undefined;
     let serverInput: UIInput | undefined;
     let visible = false;
@@ -146,7 +144,10 @@ export function createHome(room: LanRoom, solo: () => void, ready: () => boolean
     const content = UIColumn(() => {
         switch (page.value) {
             case "home": return [
-                UIRow(play.style({ flex: 1 }), settings.style({ flex: 1 })).style({ gap: 8 }),
+                UIRow(
+                    arcadeButton("Играть", () => go("play"), "play").style({ flex: 1 }),
+                    arcadeButton("Настройки", () => go("settings"), "settings").style({ flex: 1 }),
+                ).style({ gap: 8 }),
             ];
             case "play": return [
                 heading("Режим игры"),
