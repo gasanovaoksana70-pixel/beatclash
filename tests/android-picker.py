@@ -17,6 +17,10 @@ def choose_node(root, text):
             return True
     return False
 
+for _ in range(45):
+    if "true" in adb("shell", "cmd", "user", "is-user-unlocked", "0").lower():
+        break
+    time.sleep(1)
 web = "--web" in sys.argv
 name = "BeatClash-check.mp3"
 fixture = pathlib.Path("/tmp/beatclash-picker-fixture.mp3")
@@ -53,9 +57,19 @@ for attempt in range(45 if web else 20):
             raise RuntimeError("Native runtime exited before DocumentsUI opened")
 else:
     raise RuntimeError("Android did not open DocumentsUI")
-for attempt in range(12):
-    adb("shell", "uiautomator", "dump", "/sdcard/beatclash-view.xml")
-    root = ET.fromstring(adb("shell", "cat", "/sdcard/beatclash-view.xml"))
+root = ET.Element("hierarchy")
+for attempt in range(20):
+    xml_path = "/data/local/tmp/beatclash-view.xml"
+    report = adb("shell", "uiautomator", "dump", "--compressed", xml_path)
+    if "dumped to" not in report.lower():
+        print(report.strip(), flush=True)
+        time.sleep(1)
+        continue
+    try:
+        root = ET.fromstring(adb("shell", "cat", xml_path))
+    except (subprocess.CalledProcessError, ET.ParseError):
+        time.sleep(1)
+        continue
     if choose_node(root, "beatclash-check"): break
     if not choose_node(root, "downloads"): choose_node(root, "show roots")
     time.sleep(1)
