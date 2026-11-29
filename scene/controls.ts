@@ -1,5 +1,5 @@
 import type { Direction, MatchInput } from "../game/types";
-import { DIRECTION_ICONS } from "../ui/art";
+import { DIRECTION_ICONS, ROUND_BUTTON } from "../ui/art";
 import { movementMode } from "../ui/preferences";
 
 const KEYBOARD = {
@@ -58,14 +58,26 @@ export class MatchControls {
     }
 
     private joystick() {
-        const knob = UIBox().style({
-            position: "absolute", width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: "#92efda",
-            bgGradient: "linear-gradient(145deg, #80e0cd, #306d75)",
-            left: () => 35 + this.stick.value.x * 32, top: () => 35 + this.stick.value.y * 32,
+        const notch = (left: number, top: number, width: number, height: number) =>
+            UIBox().style({ position: "absolute", left, top, width, height, bgColor: "#e6cdd9" });
+        const gripDot = () => UIBox().style({ width: 3, height: 3, bgColor: "#fff3e1" });
+        const face = UIRow(gripDot(), gripDot(), gripDot()).style({
+            width: 34, height: 34, borderRadius: 17, gap: 3, alignItems: "center", justifyContent: "center",
+            bgColor: () => this.stick.value.x || this.stick.value.y ? "#ab3969" : "#713551",
         });
-        const base = UIButton(knob).named("joystick").style({
-            width: 118, height: 118, padding: 0, borderRadius: 59, borderWidth: 2, borderColor: "#73b8bb",
-            bgColor: "#142638cd", display: () => movementMode.value === "joystick" ? "flex" : "none",
+        const knob = UIBox(face).style({
+            position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center",
+            backgroundImage: ROUND_BUTTON, backgroundSize: "fill",
+            left: () => 37 + this.stick.value.x * 32, top: () => 37 + this.stick.value.y * 32,
+        });
+        const dial = UIBox(
+            notch(57, 13, 4, 7), notch(57, 98, 4, 7),
+            notch(13, 57, 7, 4), notch(98, 57, 7, 4), knob,
+        ).style({ position: "relative", width: "100%", height: "100%" });
+        const base = UIButton(dial).named("joystick").style({
+            width: 118, height: 118, padding: 0, borderWidth: 0, borderRadius: 59, bgColor: "transparent",
+            backgroundImage: ROUND_BUTTON, backgroundSize: "fill",
+            display: () => movementMode.value === "joystick" ? "flex" : "none",
         });
         return base.onTouchStart(event => {
             if (this.thumb !== undefined) return;

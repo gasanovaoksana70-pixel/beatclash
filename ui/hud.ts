@@ -1,6 +1,6 @@
 import type { Seat } from "../network/protocol";
 import type { Item } from "../game/types";
-import { ITEM_ICONS, PORTRAITS } from "./art";
+import { ITEM_ICONS, PORTRAITS, ROUND_BUTTON } from "./art";
 import { towerControls } from "./tower";
 import type { TowerPrompt } from "./tower";
 import { gameButton, note, palette } from "./theme";
@@ -93,18 +93,6 @@ export function scoreboard(
     });
 }
 
-export function arenaTag() {
-    return UIRow(
-        UIBox().style({ width: 5, height: 5, bgColor: "#ff638f", borderRadius: 3 }),
-        UIText("НЕОНОВЫЙ КЛУБ").style({
-            fontFamily: "monospace", fontWeight: 700, fontSize: 8, letterSpacing: 1, color: "#f2e1f7",
-        }),
-    ).style({
-        alignItems: "center", gap: 5, paddingHorizontal: 5, paddingVertical: 3,
-        bgColor: "#140e1dde", borderColor: "#5b405f", borderWidth: 1, borderRadius: 4,
-    });
-}
-
 function slot(index: number, item: () => Item | null, cooldown: () => number, activate: () => void) {
     const imageSize = 43;
     const art = () => UIImage(ITEM_ICONS.punch).style({ width: imageSize, height: imageSize });
@@ -130,7 +118,7 @@ function slot(index: number, item: () => Item | null, cooldown: () => number, ac
 
     return UIButton(icon).named("slot-" + index).onClick(activate).style({
         width: 63, height: 63, alignItems: "center", justifyContent: "center",
-        backgroundImage: asset("../assets/ui/slot.png"), backgroundSize: "fill",
+        backgroundImage: ROUND_BUTTON, backgroundSize: "fill",
         $portrait: { width: 54, height: 54 },
         $pressed: { opacity: 0.73, transform: "translateY(2px)" },
     });

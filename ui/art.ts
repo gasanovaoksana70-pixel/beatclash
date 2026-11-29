@@ -1,5 +1,7 @@
 import type { Direction, Item } from "../game/types";
 
+export const ROUND_BUTTON = asset("../assets/ui/slot.png");
+
 export const ITEM_ICONS: Record<Item | "punch", string> = {
     punch: asset("../assets/ui/item-punch.png"),
     cross: asset("../assets/ui/item-cross.png"),

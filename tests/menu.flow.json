@@ -1,16 +1,22 @@
 {
   "name": "menu",
   "steps": [
-    { "expect": { "screen": "beatclash-home", "text": "Играть" } },
-    { "tap": "settings", "expect": { "text": "Звук включён" } },
-    { "tap": "sound-setting", "expect": { "text": "Звук выключен" } },
-    { "tap": "back" },
-    { "tap": "play", "expect": { "text": "С ботом" } },
-    { "tap": "play-online", "expect": { "text": "Создать комнату" } },
-    { "tap": "join-room", "expect": { "text": "Код комнаты" } },
-    { "tap": "back" },
-    { "tap": "back" },
-    { "tap": "play-bot", "expect": { "screen": "beatclash-menu", "text": "Твой трек" } },
-    { "expect": { "text": "Выбрать свой MP3" } }
+    {"expect": {"screen": "beatclash-intro", "text": "Пропустить"}},
+    {"tap": "skip-intro"},
+    {"expect": {"screen": "beatclash-home", "text": "Играть"}},
+    {"tap": "settings", "expect": {"text": "Звук включён"}},
+    {"tap": "sound-setting", "expect": {"text": "Звук выключен"}},
+    {"tap": "back"},
+    {"tap": "play", "expect": {"text": "С ботом"}},
+    {"tap": "play-online", "expect": {"text": "Создать комнату"}},
+    {"tap": "join-room", "expect": {"text": "Код комнаты"}},
+    {"tap": "back"},
+    {"tap": "back"},
+    {"tap": "play-bot", "expect": {"screen": "beatclash-menu", "text": "Комната с ботом"}},
+    {"expect": {"text": "Выбрать свой MP3"}},
+    {"tap": "round-guide", "expect": {"text": "Кувалда"}},
+    {"tap": "round-guide"},
+    {"tap": "catalog"},
+    {"tap": "song-ignition", "expect": {"text": "Послушать"}}
   ]
 }
