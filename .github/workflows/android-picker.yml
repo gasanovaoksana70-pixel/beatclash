@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/android-picker.yml'
       - 'tests/android-picker.*'
+      - 'tests/android-file-check.ts'
       - 'audio/**'
       - 'android/**'
 permissions:
@@ -27,8 +28,7 @@ jobs:
       - run: npm ci && npm run build && node --test tests/relay.test.cjs
       - name: Build the test shell with the project's picker and player
         run: |
-          cp tests/android-picker.ts main.ts
-          sed -i 's|../audio/|./audio/|g' main.ts
+          echo 'import "./tests/android-picker";' > main.ts
           npx --no-install lecodes app sync android
           cd android
           bash gradlew :app:assembleDebug --no-daemon
