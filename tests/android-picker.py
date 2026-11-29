@@ -22,10 +22,11 @@ def choose_node(root, text, exact=False, hold=False):
             return True
     return False
 
-web = "--web" in sys.argv
+release = "--release" in sys.argv
 name = "BeatClash-check.mp3"
 fixture = pathlib.Path("/tmp/beatclash-picker-fixture.mp3")
-fixture.write_bytes(pathlib.Path("assets/set/ignition.mp3").read_bytes()[:432 * 200])
+data = pathlib.Path("assets/set/ignition.mp3").read_bytes()
+fixture.write_bytes(data if release else data[:432 * 200])
 collection = "content://media/external_primary/downloads"
 adb("shell", "content", "insert", "--uri", collection, "--bind", "_display_name:s:" + name,
     "--bind", "mime_type:s:audio/mpeg", "--bind", "relative_path:s:Download/")
@@ -35,7 +36,7 @@ media_id = re.search(r"_id=(\d+)", row).group(1)
 subprocess.run(["adb", "exec-in", "content", "write", "--uri", collection + "/" + media_id],
                input=fixture.read_bytes(), check=True)
 adb("logcat", "-c")
-adb("shell", "am", "start", "-n", "com.beatclash.game/" + (".PickerWebActivity" if web else ".MainActivity"))
+adb("shell", "am", "start", "-n", "com.beatclash.game/.MainActivity")
 def diagnostics(*_):
     focus = adb("shell", "dumpsys", "activity", "activities")
     print("\n".join(x for x in focus.splitlines() if "ResumedActivity" in x or "mFocusedApp" in x), flush=True)
@@ -45,15 +46,15 @@ def diagnostics(*_):
     print("\n".join(x for x in logs.splitlines() if re.search(r"beatclash|chromium|lecodes|AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|BEATCLASH_", x, re.I))[-10000:], flush=True)
     sys.__excepthook__(*_)
 sys.excepthook = diagnostics
-size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
-for attempt in range(45 if web else 20):
+if release:
+    from android_ui import open_solo_picker, start_and_check_audio
+    open_solo_picker()
+for attempt in range(25):
     time.sleep(2)
     window = adb("shell", "dumpsys", "activity", "activities")
     if any("documentsui" in line.lower() for line in window.splitlines() if "resumedactivity" in line.lower()):
         break
-    if web and attempt % 2 == 0 and "BEATCLASH_WEB_READY" in adb("logcat", "-d", "-s", "BeatClashWeb:I"):
-        adb("shell", "input", "tap", str(int(size[0])//2), str(int(size[1])//2))
-    if not web and attempt == 5:
+    if attempt == 5:
         messages = adb("logcat", "-d")
         if "BEATCLASH_PICKER_FAIL" in messages or re.search(r"Fatal signal.*\.beatclash\.game", messages):
             raise RuntimeError("Native runtime exited before DocumentsUI opened")
@@ -95,9 +96,13 @@ for attempt in range(20):
 else:
     print([(n.get("text"), n.get("content-desc")) for n in root.iter("node")], flush=True)
     raise RuntimeError("MP3 was missing from Android DocumentsUI")
+if release:
+    start_and_check_audio()
+    print("Published native APK opened a local MP3 and played it offline")
+    sys.exit(0)
 for attempt in range(60):
     time.sleep(2)
-    log = adb("logcat", "-d", "-s", "BeatClashWeb:I" if web else "CreatorPkg:D")
+    log = adb("logcat", "-d", "-s", "CreatorPkg:D")
     lines = [line for line in log.splitlines() if "BEATCLASH_PICKER_" in line]
     if lines:
         print(lines[-1])
