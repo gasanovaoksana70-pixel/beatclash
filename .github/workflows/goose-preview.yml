@@ -1,0 +1,44 @@
+name: Goose flight Android preview
+on:
+  push:
+    branches: ['qa/goose-target-lane-android']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: 'android/**/*.gradle*'
+      - name: Build and test the game
+        run: |
+          npm ci
+          npm run build
+          node --test tests/goose.test.cjs tests/relay.test.cjs
+          npx --no-install lecodes compile --entry main.ts -o "$RUNNER_TEMP/beatclash.js"
+      - name: Package an Android preview alongside the installed game
+        run: |
+          npx --no-install lecodes app sync android
+          sed -i 's/applicationId = "com.beatclash.game"/applicationId = "com.beatclash.game.goosepreview"/' android/app/build.gradle.kts
+          cd android
+          bash gradlew :app:assembleDebug --no-daemon
+      - name: Verify the APK and its Android package
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk BeatClash-Goose-Preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify BeatClash-Goose-Preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging BeatClash-Goose-Preview.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.beatclash.game.goosepreview'" "$RUNNER_TEMP/badging"
+          unzip -tq BeatClash-Goose-Preview.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BeatClash-Goose-Preview
+          path: BeatClash-Goose-Preview.apk
