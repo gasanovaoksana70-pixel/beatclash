@@ -25,14 +25,14 @@ export function towerControls(prompt: () => TowerPrompt | undefined, value: () =
         UIImage(ITEM_ICONS.punch).style({
             width: 22, height: 22, display: () => prompt() === "reset" || prompt() === "attack" ? "flex" : "none",
         }),
-        UIText(buttonText).style({ color: palette.text, fontFamily: "monospace", fontSize: 13, fontWeight: 700 }),
+        UIText(buttonText).style({ color: palette.text, fontSize: 13, fontWeight: 700 }),
     ).style({ gap: 5, alignItems: "center" })).named("tower-action").onClick(action).style({
         minHeight: 42, paddingHorizontal: 10, justifyContent: "center", alignItems: "center",
         bgColor: "#38263c", borderColor: "#76546e", borderWidth: 1, borderRadius: 5,
         display: () => buttonText() ? "flex" : "none", $pressed: { bgColor: "#57354e" },
     });
     const status = UIText(statusText).style({
-        color: palette.text, fontFamily: "monospace", fontSize: 11, padding: 6,
+        color: palette.text, fontSize: 11, padding: 6,
         bgColor: "#190e1de6", borderRadius: 3, display: () => statusText() ? "flex" : "none",
     });
     return UIWidget(UIColumn(button, status).style({ alignItems: "center" }))

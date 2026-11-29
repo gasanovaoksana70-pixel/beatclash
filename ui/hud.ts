@@ -42,9 +42,9 @@ function score(role: "player" | "bot", value: () => number, online?: () => Seat 
         $portrait: { width: 34, height: 34 },
     });
     const numbers = UIColumn(
-        UIText(() => online?.() ? (online() === "host") === facingRight ? "ТЫ" : "СОПЕРНИК" : facingRight ? "ИГРОК" : "БОТ").style({ fontFamily: "monospace", fontSize: 8, fontWeight: 700, letterSpacing: 1.2, color }),
+        UIText(() => online?.() ? (online() === "host") === facingRight ? "ТЫ" : "СОПЕРНИК" : facingRight ? "ИГРОК" : "БОТ").style({ fontSize: 8, fontWeight: 700, letterSpacing: 1.2, color }),
         UIText(() => String(value()).padStart(4, "0")).style({
-            fontFamily: "monospace", fontSize: 20, letterSpacing: 1, color: palette.text,
+            fontSize: 20, letterSpacing: 1, color: palette.text,
         }),
     ).style({ alignItems: facingRight ? "flex-start" : "flex-end" });
     return UIRow(...(facingRight ? [portrait, numbers] : [numbers, portrait])).style({
@@ -58,13 +58,13 @@ export function scoreboard(
 ) {
     const clock = UIColumn(
         UIText("◷ РАУНД").style({
-            fontFamily: "monospace", letterSpacing: 1.2, fontSize: 8, color: "#b4a1bc", textAlign: "center",
+            letterSpacing: 1.2, fontSize: 8, color: "#b4a1bc", textAlign: "center",
         }),
         UIText(() => {
             const seconds = state().seconds;
             return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
         }).style({
-            fontFamily: "monospace", fontSize: 20, letterSpacing: 1.3, color: palette.text, textAlign: "center",
+            fontSize: 20, letterSpacing: 1.3, color: palette.text, textAlign: "center",
         }),
     ).style({ alignItems: "center", justifyContent: "center" });
     const pauseButton = controls ? [UIButton(UIRow(
